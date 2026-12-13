@@ -2630,7 +2630,7 @@ async function foeDown(e) {
   await animate(.45, t => { e.fade = 1 - t; });
   await say(`${e.name}は はれて きえた！`);
 }
-/* むずかしさ：'easy'（ていがくねん：じっくり えらべる）／'hard'（こうがくねん：アクティブ せんとう）
+/* むずかしさ：'gentle'（やさしい：ふつうより てきの こうげきと HPが 7わり）／'easy'（ふつう：じっくり えらべる。まえの「やさしい」）／'hard'（むずかしい：アクティブ せんとう）
    アクティブ せんとうでは、えらんで いる あいだ ATB_SEC びょう たつと、てきが かってに こうげき して くる。
    じかんは メニューが でて いる ときだけ へる（メッセージを よんで いる ときは とまる）。
    わざ・どうぐ・みことば（クイズ）を えらんで いる あいだも へる。 */
@@ -2794,8 +2794,10 @@ async function battle(key, opt = {}) {
   if (opt.wild) foes.forEach(e => { if (!e.big && !e.rare) { e.exp = Math.max(1, Math.round(e.exp * (s.ch >= 2 ? .55 : .8))); if (foes.length > 1) e.gold = Math.max(1, Math.round(e.gold * .7)); } });
   // ボス（大きな てき）は すこし つよく（2026-12-12：HP 1.2ばい・こうげき 1.08ばい）
   foes.forEach(e => { if (e.big) { e.hp = e.max = Math.round(e.hp * 1.2); e.atk = Math.round(e.atk * 1.08); } });
-  // ていがくねんの むずかしさでは、てきの こうげきを すこし よわく
+  // ふつう・やさしいでは じっくり えらべる。てきの こうげきを すこし よわく（ふつう 0.85ばい）
   if (!isHard()) foes.forEach(e => { e.atk = Math.max(1, Math.round(e.atk * .85)); });
+  // やさしい：ふつうから さらに てきの こうげきと HPを 7わりに
+  if (G.save.diff === 'gentle') foes.forEach(e => { e.atk = Math.max(1, Math.round(e.atk * .7)); e.hp = e.max = Math.max(1, Math.round(e.hp * .7)); });
   placeFoes(foes);
   G.tipHeal = false; G.guards = {};
   G.bgmLock = true; stopBgm(.1);
@@ -2865,10 +2867,14 @@ async function battle(key, opt = {}) {
   if (result === 'win') {
     stopBgm(.15);
     const last = foes.filter(e => !e.gone);
-    await animate(.9, t => last.forEach(e => { e.fade = 1 - t; }));
-    sfx.win();
+    /* しれん（trial: true）：天の いきもの・ヨナの さかな・ゴリアテや オグの ような 人は たおさない。
+       きえずに のこって「あなたを みとめよう」と みちを ひらく（E.trialWin で ことばを かえられる） */
+    if (E.trial) { last.forEach(e => { e.hp = 1; e.fade = 1; }); sfx.fanfare(); await flash(.4, .4); }
+    else { await animate(.9, t => last.forEach(e => { e.fade = 1 - t; })); sfx.win(); }
     const exp = foes.reduce((a, e) => a + e.exp, 0), gold = foes.reduce((a, e) => a + e.gold, 0);
-    await say([foes.length > 1 ? 'モヤモヤたちは みんな はれて きえた！' : `${E.name}は はれて きえた！`, `けいけんち ${exp}と\n${gold} デナリを てに いれた！`]);
+    const winMsg = E.trial ? [].concat(E.trialWin || [`${E.name}「……みごとだ。\nあなたの ちからを みとめよう。」`, 'しれんを のりこえた！'])
+      : [foes.length > 1 ? 'モヤモヤたちは みんな はれて きえた！' : `${E.name}は はれて きえた！`];
+    await say(winMsg.concat([`けいけんち ${exp}と\n${gold} デナリを てに いれた！`]));
     s.exp += exp; s.gold += gold; updateStatus();
     for (const e of foes) if (e.drop && Math.random() < e.drop.p) { give(e.drop.item); sfx.item(); await say(`${ITEMS[e.drop.item].name}を ひろった！`); }
     await levelUps();
@@ -2911,16 +2917,19 @@ async function levelUps() {
 }
 
 // むずかしさを えらぶ（はじめから の ときと、メニューから）
+// えらぶ じゅん：やさしい（gentle）／ふつう（easy：まえの「やさしい」と おなじ）／むずかしい（hard）
+const DIFF_KEYS = ['gentle', 'easy', 'hard'];
 const DIFF_DESC = [
-  'じっくり えらんで たたかえる。\nてきの こうげきも すこし よわい。\n\n（1〜3年生 むけ）',
-  'アクティブ せんとう！\nコマンドを 3びょう いないに\nえらばないと、てきが\nかってに こうげき して くる。\n\n（4〜6年生 むけ）',
+  'じっくり えらんで たたかえる。\nてきの こうげきも HPも\nふつうより ずっと よわい。',
+  'じっくり えらんで たたかえる。\nてきの こうげきも すこし よわい。',
+  `アクティブ せんとう！\nコマンドを ${ATB_SEC}びょう いないに\nえらばないと、てきが\nかってに こうげき して くる。\n\n（おにいさん・おねえさん むけ）`,
 ];
 async function chooseDiff(canBack) {
-  const opts = ['やさしい（ていがくねん）', 'むずかしい（こうがくねん）'].concat(canBack ? ['もどる'] : []);
-  const now = G.save.diff === 'hard' ? 1 : 0;
+  const opts = ['やさしい', 'ふつう', 'むずかしい'].concat(canBack ? ['もどる'] : []);
+  const now = Math.max(0, DIFF_KEYS.indexOf(G.save.diff));
   const i = await choose(opts, { title: canBack ? `いまの むずかしさ：${opts[now]}` : 'むずかしさを えらんでね', cls: 'wide', start: now, desc: k => DIFF_DESC[k] || 'もどる' });
-  if (i > 1) return;
-  G.save.diff = i ? 'hard' : 'easy';
+  if (i > 2) return;
+  G.save.diff = DIFF_KEYS[i];
   if (canBack) await say(`むずかしさを「${opts[i]}」に したよ。`);
 }
 
