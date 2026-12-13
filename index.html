@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>イエスさまと いっしょに</title>
+<meta name="claude:search" content="こどもむけの せいしょの ロールプレイングゲーム。イエスさまと いっしょに たびを して、おはなしを みたり、たたかったり、クイズに こたえたり します。ドット絵の マップと アニメ風の かおの え。A Bible RPG for children with pixel-art maps, story scenes, quizzes and turn-based battles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#0b0b1a; --fg:#ffffff; --gold:#ffd75e; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; background:var(--bg); color:var(--fg); font-family:'DotGothic16', 'MS Gothic', monospace; }
+body { min-height:100vh; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+header { display:flex; justify-content:space-between; align-items:center; gap:8px; max-width:520px; margin:0 auto; padding:8px 16px 0; }
+header h1 { font-size:16px; margin:0; color:var(--gold); font-weight:normal; letter-spacing:.05em; flex:1; }
+.topbtn { background:none; border:2px solid #fff; color:#fff; border-radius:8px; font:inherit; font-size:16px; min-height:44px; min-width:44px; padding:0 10px; cursor:pointer; }
+#game { max-width:520px; margin:0 auto; padding:8px 16px 24px; }
+#screen { position:relative; width:100%; aspect-ratio:15/11; background:#000; border-radius:6px; overflow:hidden; }
+#cv { width:100%; height:100%; display:block; object-fit:contain; object-position:top; image-rendering:pixelated; image-rendering:crisp-edges; }
+/* 中ボス・ボスの え（キャンバスの 上に かさねる。キャンバスと おなじ 15:11 の わく） */
+#foeLayer { position:absolute; left:0; top:0; width:100%; aspect-ratio:15/11; pointer-events:none; overflow:hidden; }
+#foeLayer .foeimg { position:absolute; bottom:38%; height:58%; width:auto; transform-origin:50% 100%;
+  -webkit-mask-image:radial-gradient(ellipse 52% 60% at 50% 52%, #000 62%, transparent 100%); mask-image:radial-gradient(ellipse 52% 60% at 50% 52%, #000 62%, transparent 100%); }
+#foeLayer .foeimg.aim { filter:drop-shadow(0 0 6px #ffe14a) brightness(1.15); }
+/* スマホでは 下に まどの ための すきまを つくる */
+@media (max-width:600px) { #screen { aspect-ratio:15/17; } #msg { min-height:30%; } }
+
+.win { position:absolute; background:rgba(0,0,0,.92); border:3px solid #fff; border-radius:8px; box-shadow:0 0 0 2px #000; color:#fff; font-size:16px; line-height:1.55; padding:8px 12px; }
+.hidden { display:none !important; }
+
+#status { position:static; display:flex; gap:2px 12px; flex-wrap:wrap; margin-bottom:8px; padding:4px 12px; line-height:1.4; font-size:15px; }
+#status.hidden { display:flex !important; visibility:hidden; }
+#status .team { flex-basis:100%; display:flex; flex-wrap:wrap; gap:0 12px; font-size:14px; border-top:1px dashed #666; padding-top:2px; }
+#status .mem.dead { color:#ff8f8f; }
+#status .hp { color:#8fffa0; } #status .hp.low { color:#ff8f8f; } #status .mp { color:#9fd0ff; } #status .gold { color:var(--gold); }
+#msg { left:3%; right:3%; bottom:3%; min-height:34%; padding-bottom:20px; white-space:pre-wrap; cursor:pointer; }
+#face { display:none; position:absolute; left:8px; top:8px; width:min(22%, 92px); aspect-ratio:1; image-rendering:pixelated; image-rendering:crisp-edges; border:2px solid var(--gold); border-radius:6px; box-shadow:0 0 0 2px #000; }
+#msg.hasface #face { display:block; }
+#msg.hasface { padding-left:calc(min(22%, 92px) + 20px); min-height:max(34%, calc(min(22%, 92px) + 24px)); }
+#status .cnd { color:#d49aff; } #status .cnd.para { color:#ffe066; }
+#next { position:absolute; right:10px; bottom:2px; animation:blink .8s steps(1) infinite; }
+@keyframes blink { 50% { opacity:0; } }
+
+#menu { right:3%; bottom:3%; min-width:42%; max-height:94%; overflow:auto; padding:6px 8px; }
+#menu.wide { left:3%; }
+#menu.center { left:50%; right:auto; top:56%; bottom:auto; transform:translateX(-50%); min-width:62%; }
+#menu .mtitle { padding:2px 4px 6px; white-space:pre-wrap; border-bottom:1px dashed #888; margin-bottom:4px; }
+#menu .mopts { display:grid; grid-template-columns:1fr; }
+#menu.grid2 .mopts { grid-template-columns:1fr 1fr; }
+#menu.grid2.hashint .mopts button:last-child { grid-column:1 / -1; color:var(--gold); }
+#menu button { display:block; width:100%; text-align:left; background:none; border:0; color:#fff; font:inherit; font-size:16px; line-height:1.3; min-height:44px; padding:6px 4px 6px 24px; position:relative; cursor:pointer; border-radius:4px; }
+/* ルビ（ふりがな） */
+ruby { ruby-position:over; } rt { font-size:.5em; line-height:1; color:#e8e8ff; letter-spacing:0; }
+#msg, #menu, #card { line-height:1.95; }
+#menu button { line-height:1.6; white-space:pre-line; }
+/* お店などで よこに でる せつめい */
+#menu.hasdesc .mbody { display:flex; gap:8px; align-items:stretch; }
+#menu.hasdesc .mopts { flex:1.25; min-width:0; }
+#menu .mdesc { flex:1; min-width:0; border-left:2px dashed #888; padding:4px 4px 4px 10px; white-space:pre-wrap; font-size:15px; line-height:1.7; color:#fff8d8; }
+#menu button.sel::before { content:'▶'; position:absolute; left:4px; top:50%; transform:translateY(-50%); animation:blink .8s steps(1) infinite; }
+
+#titleBox { position:absolute; left:0; right:0; top:8%; text-align:center; pointer-events:none; text-shadow:0 2px 0 #000; }
+#titleBox .sub { font-size:16px; color:#cfd8ff; letter-spacing:.3em; }
+#titleBox .big { font-size:clamp(28px, 8vw, 42px); color:var(--gold); line-height:1.2; margin-top:6px; text-shadow:0 3px 0 #7a4a00, 0 0 18px rgba(255,215,94,.5); }
+
+#chapter { position:absolute; inset:0; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; cursor:pointer; padding:16px; }
+#chapter .cno { color:#cfd8ff; font-size:18px; letter-spacing:.3em; }
+#chapter .ctit { color:var(--gold); font-size:clamp(22px, 6vw, 32px); margin-top:12px; line-height:1.4; text-shadow:0 0 16px rgba(255,215,94,.5); }
+#chapter .ctap { margin-top:24px; animation:blink .8s steps(1) infinite; }
+/* 大きな 場面の はじめの 人の え */
+#chapter.art { background:radial-gradient(circle at 50% 45%, #1c2a52 0%, #05060f 75%); padding:8px; justify-content:space-evenly; }
+#chapter .atit { color:var(--gold); font-size:clamp(14px, 4.2vw, 21px); line-height:1.5; text-shadow:0 0 12px rgba(255,215,94,.5); }
+#chapter .arow { display:flex; gap:10px; justify-content:center; align-items:flex-end; width:100%; height:72%; min-height:0; }
+#chapter .aimg { margin:0; flex:0 1 auto; min-width:0; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; animation:artIn 1s ease-out; }
+#chapter .aimg img { display:block; width:auto; height:auto; max-width:100%; max-height:calc(100% - 24px); min-height:0; border:3px solid var(--gold); border-radius:6px; box-shadow:0 0 0 2px #000, 0 0 20px rgba(255,215,94,.45); }
+#chapter .aimg figcaption { color:#fff; font-size:14px; line-height:24px; }
+#chapter.art .ctap { margin-top:0; }
+@keyframes artIn { from { opacity:0; transform:scale(1.05); } to { opacity:1; transform:none; } }
+#banner { left:50%; top:4%; transform:translateX(-50%); padding:2px 14px; font-size:15px; white-space:nowrap; pointer-events:none; }
+
+#nameBox, #card { left:50%; top:50%; transform:translate(-50%,-50%); width:86%; max-height:92%; overflow:auto; text-align:center; }
+#nameBox label { display:block; margin-bottom:8px; }
+#nameBox input { font:inherit; font-size:20px; width:100%; padding:8px; border-radius:6px; border:2px solid #fff; background:#111; color:#fff; text-align:center; user-select:text; -webkit-user-select:text; }
+.bigbtn { margin-top:10px; font:inherit; font-size:18px; min-height:48px; padding:0 28px; background:#b8322a; color:#fff; border:3px solid #fff; border-radius:10px; cursor:pointer; }
+/* ふっかつの じゅもん */
+#spellBox { left:50%; top:50%; transform:translate(-50%,-50%); width:90%; max-height:94%; overflow:auto; text-align:center; z-index:5; }
+#spellTitle { margin-bottom:8px; line-height:1.6; }
+#spellIn { display:block; width:100%; box-sizing:border-box; font-family:monospace; font-size:16px; line-height:1.35; padding:6px; border-radius:6px; border:2px solid #fff; background:#111; color:#fff; word-break:break-all; resize:none; user-select:text; -webkit-user-select:text; }
+#spellBox .sbtns { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+#spellBox .sbtns button { margin-top:10px; font:inherit; font-size:16px; min-height:44px; padding:0 16px; background:#b8322a; color:#fff; border:3px solid #fff; border-radius:10px; cursor:pointer; }
+#spellBox #spellBack { background:#333; }
+#card .ctitle { color:var(--gold); margin-bottom:6px; }
+#card .verse { font-size:18px; line-height:1.7; white-space:pre-wrap; padding:6px 0; }
+#card .ref { color:#cfd8ff; }
+#card .item { border-top:1px dashed #666; padding:8px 0; }
+#card .item:first-of-type { border-top:0; }
+#card .drow { display:flex; gap:10px; align-items:flex-start; text-align:left; }
+#card .dface { flex:none; width:56px; height:56px; margin-top:2px; border:2px solid var(--gold); border-radius:6px; }
+#card table.st { margin:0 auto; text-align:left; border-collapse:collapse; font-size:15px; }
+#card table.st td { padding:2px 8px; vertical-align:top; border-bottom:1px dashed #444; }
+#card table.st td:first-child { color:#cfd8ff; white-space:nowrap; }
+
+#pad { display:flex; justify-content:space-between; align-items:center; margin-top:16px; }
+.dpad { display:grid; grid-template-columns:repeat(3,60px); grid-template-rows:repeat(3,60px); gap:4px; }
+.dpad button, #btnA, #btnMenu { background:#22223a; border:3px solid #fff; color:#fff; border-radius:12px; font:inherit; font-size:22px; touch-action:none; cursor:pointer; }
+.dpad button:active, .dpad button.on { background:#4a4a7a; }
+.rbtns { display:flex; flex-direction:column; align-items:center; gap:10px; }
+#btnA { width:92px; height:92px; border-radius:50%; background:#b8322a; font-size:17px; line-height:1.2; }
+#btnA:active { background:#e0483d; }
+#btnMenu { font-size:15px; padding:6px 12px; }
+.hint { text-align:center; color:#aab; font-size:14px; margin-top:12px; }
+@media (hover:hover) and (pointer:fine) { #pad { display:none; } }
+@media (hover:none), (pointer:coarse) { .hint.kb { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>せいしょ RPG</h1>
+  <button id="menuTop" class="topbtn" type="button">メニュー</button>
+  <button id="sound" class="topbtn" type="button" aria-label="おと">🔊 おと</button>
+</header>
+<div id="game">
+  <div id="status" class="win hidden">&nbsp;</div>
+  <div id="screen">
+    <canvas id="cv"></canvas>
+    <div id="foeLayer" aria-hidden="true"></div>
+    <div id="titleBox"><div class="sub">せいしょ RPG</div><div class="big">イエスさまと<br>いっしょに</div></div>
+    <div id="banner" class="win hidden"></div>
+    <div id="msg" class="win hidden"><canvas id="face" width="192" height="192"></canvas><div id="msgText"></div><span id="next" class="hidden">▼</span></div>
+    <div id="menu" class="win hidden"></div>
+    <form id="nameBox" class="win hidden" autocomplete="off">
+      <label for="nameIn">きみの なまえを いれてね<br>（6もじ まで）</label>
+      <input id="nameIn" maxlength="6" placeholder="たびびと">
+      <button class="bigbtn" type="submit">けってい</button>
+    </form>
+    <div id="spellBox" class="win hidden"><div id="spellTitle"></div><textarea id="spellIn" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea><div class="sbtns"><button id="spellCopy" type="button">コピー</button><button id="spellOk" type="button">けってい</button><button id="spellBack" type="button">もどる</button></div></div>
+    <div id="card" class="win hidden"><div id="cardBody"></div><button id="cardOk" class="bigbtn" type="button">とじる</button></div>
+    <div id="chapter" class="hidden"></div>
+  </div>
+  <div id="pad">
+    <div class="dpad">
+      <span></span><button type="button" data-dir="up" aria-label="うえ">▲</button><span></span>
+      <button type="button" data-dir="left" aria-label="ひだり">◀</button><span></span><button type="button" data-dir="right" aria-label="みぎ">▶</button>
+      <span></span><button type="button" data-dir="down" aria-label="した">▼</button><span></span>
+    </div>
+    <div class="rbtns">
+      <button id="btnA" type="button">けってい<br>はなす</button>
+      <button id="btnMenu" type="button">メニュー</button>
+    </div>
+  </div>
+  <div class="hint kb">キーボード：←↑↓→ で いどう ／ Enter・スペース で けってい・はなす ／ X で メニュー</div>
+</div>
+<!-- しくみ（エンジン） → 章の 中身 の じゅんに よみこむ -->
+<script src="js/engine.js"></script>
+<script src="js/ch1.js"></script>
+<script src="js/ch2.js"></script>
+<script src="js/ch3.js"></script>
+<script>RPG.boot();</script>
+</body>
+</html>
