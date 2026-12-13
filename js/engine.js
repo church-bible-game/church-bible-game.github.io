@@ -3050,7 +3050,7 @@ function onStep() {
     const list = z ? z.list : enc.list;
     if (list && list.length) {
       const rare = enc.rare || (CHAPTERS[G.save.ch] || {}).rare;
-      if (rare && ENEMIES[rare] && Math.random() < .05) run(() => battle(rare, { wild: true }));
+      if (rare && ENEMIES[rare] && Math.random() < .03) run(() => battle(rare, { wild: true }));
       else { const n = G.save.ch >= 2 ? groupSize() : 1; run(() => battle(Array.from({ length: n }, () => pick(list)), { wild: true })); }
     }
   }

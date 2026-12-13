@@ -949,6 +949,156 @@ function drawBaptismArt(c) {
   }
   c.restore();
 }
+/* あらのの まどわし①②（ユーザーの 絵 img/scenes/stones.jpg・pinnacle.jpg を そのまま つかって うごかす）
+   G.c2t0：はじまり　G.c2dk：かげが せまる　G.c2win：イエスさまが ことばで しりぞける */
+const STONE_IMG = new Image(); STONE_IMG.src = 'img/scenes/stones.jpg';
+const PINN_IMG = new Image(); PINN_IMG.src = 'img/scenes/pinnacle.jpg';
+const ART_W = 806, ART_H = 1080;
+const ez3 = p => p * p * (3 - 2 * p), lerp3 = (a, b, p) => a + (b - a) * p;
+function phaseOf(key, sec = 2) { return G[key] ? ez3(Math.min(1, (G.t - G[key]) / sec)) : 0; }
+// えの (cx,cy) を 画面の 上の ほうに おき、はば vw で 見せる
+function artView(c, img, cx, cy, vw) {
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(ART_W - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(ART_H - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(img, 0, 0, ART_W, ART_H);
+}
+function radial(c, x, y, r, rgb, a) {
+  if (a <= 0 || r <= 0) return;
+  const g = c.createRadialGradient(x, y, 1, x, y, r);
+  g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function starGlint(c, x, y, r, a) {
+  if (a <= 0) return;
+  radial(c, x, y, r * 2.4, '255,226,150', a * .45);
+  c.strokeStyle = `rgba(255,240,200,${a})`; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(x - r, y); c.lineTo(x + r, y); c.moveTo(x, y - r); c.lineTo(x, y + r); c.stroke();
+}
+const ST = { jHead: [268, 160], jBody: [200, 480], dFace: [512, 248], dEyes: [[497, 243], [523, 240]], hand: [482, 588],
+  stones: [[398, 878, 38], [492, 855, 44], [426, 915, 28], [578, 900, 58], [478, 945, 38], [335, 958, 34], [660, 960, 36]],
+  stars: [[64, 65, 6], [158, 63, 5], [398, 68, 7], [680, 60, 18], [752, 146, 7], [62, 244, 6], [383, 230, 5], [503, 100, 4], [610, 40, 4], [300, 30, 4]] };
+function drawStonesArt(c) {
+  if (!STONE_IMG.complete || !STONE_IMG.naturalWidth) return drawStones(c);
+  const t = G.t, t0 = G.c2t0 || t, dk = phaseOf('c2dk', 2.5), win = phaseOf('c2win', 1.6);
+  // カメラ：イエスさまの かお → かげの 手と 石 → ぜんたい
+  const z = ez3(Math.min(1, (t - t0) / 10));
+  const s0 = [262, lerp3(210, 300, z), lerp3(380, 470, z)];
+  const dz = Math.min(1, Math.max(0, (t - (G.c2dk || t)) / 12));
+  const s1 = [lerp3(440, 470, ez3(dz)), lerp3(330, 640, ez3(dz)), lerp3(806, 680, ez3(dz))], s2 = [330, 360, 806];
+  let cx = lerp3(lerp3(s0[0], s1[0], dk), s2[0], win), cy = lerp3(lerp3(s0[1], s1[1], dk), s2[1], win), vw = lerp3(lerp3(s0[2], s1[2], dk), s2[2], win);
+  vw += Math.sin(t * .5) * 5;
+  artView(c, STONE_IMG, cx, cy, vw);
+  // かげが せまる まえは 右がわを やみに しずめる
+  const hide = 1 - dk;
+  if (hide > 0) {
+    const hg = c.createLinearGradient(380, 0, 560, 0);
+    hg.addColorStop(0, 'rgba(3,2,8,0)'); hg.addColorStop(1, `rgba(3,2,8,${.88 * hide})`);
+    c.fillStyle = hg; c.fillRect(380, 120, ART_W - 380, 760);
+  }
+  // しりぞけられた かげは くらく しずむ
+  if (win > 0) { c.fillStyle = `rgba(3,2,10,${.5 * win})`; c.beginPath(); c.ellipse(620, 480, 260, 460, 0, 0, 7); c.fill(); }
+  c.globalCompositeOperation = 'lighter';
+  // ほしが またたく
+  ST.stars.forEach(([x, y, r], i) => starGlint(c, x, y, r * (.8 + .3 * Math.sin(t * 2 + i)), .25 + .3 * Math.max(0, Math.sin(t * 1.3 + i * 2.3))));
+  // イエスさまの まわりの しずかな 光（ことばで しりぞけると つよく かがやく）
+  const pulse = .85 + .15 * Math.sin(t * 2);
+  radial(c, ST.jHead[0], ST.jHead[1], 90 + 60 * win, '255,230,170', (.18 + .4 * win) * pulse);
+  radial(c, ST.jBody[0], ST.jBody[1], 260 + 260 * win, '255,215,140', .06 + .22 * win);
+  // さしだす 手の あやしい 光 と パンに 見えて くる 石
+  const lure = (.5 + .5 * Math.sin(t * 1.5)) * dk * (1 - win);
+  radial(c, ST.hand[0], ST.hand[1], 46 + 14 * lure, '255,170,80', .35 * lure);
+  ST.stones.forEach(([x, y, r], i) => {
+    const a = (.5 + .5 * Math.sin(t * 1.5 - i * .7)) * dk * (1 - win);
+    radial(c, x, y, r * 1.6, '255,180,90', .42 * a);
+  });
+  // かげの 目が あやしく ひかる
+  const eye = dk * (1 - win) * (.5 + .5 * Math.sin(t * 3));
+  ST.dEyes.forEach(([x, y]) => radial(c, x, y, 7, '255,90,40', .55 * eye));
+  // ただよう すな ぼこり
+  BSP.forEach((p, i) => {
+    const k = (p.a + t * (.02 + .02 * p.b)) % 1, x = (p.c * ART_W + k * 160) % ART_W, y = 380 + p.b * 600 - Math.sin(k * Math.PI) * 40;
+    const a = .35 * Math.sin(k * Math.PI) * (.6 + .4 * Math.sin(t * 2 + i));
+    if (a > 0) { c.fillStyle = `rgba(255,220,160,${a})`; c.beginPath(); c.arc(x, y, 1.6 + p.b * 1.6, 0, 7); c.fill(); }
+  });
+  // かちの 光の わ
+  if (G.c2win) {
+    const k = Math.min(1, (t - G.c2win) / 2.2);
+    if (k < 1) { c.strokeStyle = `rgba(255,236,180,${.6 * (1 - k)})`; c.lineWidth = 6; c.beginPath(); c.arc(ST.jHead[0], ST.jHead[1] + 200, 60 + k * 700, 0, 7); c.stroke(); }
+  }
+  c.globalCompositeOperation = 'source-over';
+  // くらい もやが かげから ながれる
+  for (let i = 0; i < 7; i++) {
+    const k = (i / 7 + t * .05) % 1, x = 760 - k * 300, y = 200 + (i * 97) % 520 + Math.sin(t * .8 + i) * 20;
+    const a = .22 * Math.sin(k * Math.PI) * dk * (1 - .8 * win);
+    if (a > 0) { const g = c.createRadialGradient(x, y, 4, x, y, 90); g.addColorStop(0, `rgba(10,4,18,${a})`); g.addColorStop(1, 'rgba(10,4,18,0)'); c.fillStyle = g; c.fillRect(x - 90, y - 90, 180, 180); }
+  }
+  c.restore();
+}
+const PN = { jHead: [262, 150], jBody: [246, 235], devil: [170, 190], ledge: [248, 330],
+  angels: [[88, 92], [346, 124]], door: [675, 812], temple: [690, 740],
+  lamps: [[553, 828], [637, 872], [320, 935], [493, 990], [440, 1015], [278, 890], [470, 800], [700, 880], [585, 905], [362, 975], [760, 905], [520, 760], [300, 820], [410, 880]],
+  wall: [[340, 525], [400, 520], [455, 545], [520, 535], [580, 545], [640, 535], [700, 525]] };
+const PSP = Array.from({ length: 60 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawPinnacleArt(c) {
+  if (!PINN_IMG.complete || !PINN_IMG.naturalWidth) return drawPinnacle(c);
+  const t = G.t, t0 = G.c2t0 || t, dk = phaseOf('c2dk', 2.5), win = phaseOf('c2win', 1.6);
+  // カメラ：下の 神殿から 上へ（どれほど 高いか）→ いただきの ふたり → 天使も 見える ひろさ
+  const up = ez3(Math.min(1, (t - t0) / 9));
+  const s0 = [lerp3(600, 250, up), lerp3(800, 260, up), lerp3(560, 520, up)];
+  const s1 = [220, 210 + Math.sin(t * .4) * 8, 420], s2 = [230, 200, 640];
+  let cx = lerp3(lerp3(s0[0], s1[0], dk), s2[0], win), cy = lerp3(lerp3(s0[1], s1[1], dk), s2[1], win), vw = lerp3(lerp3(s0[2], s1[2], dk), s2[2], win);
+  vw += Math.sin(t * .5) * 5;
+  artView(c, PINN_IMG, cx, cy, vw);
+  c.globalCompositeOperation = 'lighter';
+  // よぞらの ほしが またたく
+  PSP.forEach((p, i) => {
+    const x = 300 + p.a * 500, y = 10 + p.b * 420, a = .5 * Math.max(0, Math.sin(t * (1 + p.c) + i * 2.1));
+    if (a > 0) { c.fillStyle = `rgba(255,240,210,${a})`; c.fillRect(x - 1, y - 1, 2.2, 2.2); }
+  });
+  starGlint(c, 468, 32, 9 + 3 * Math.sin(t * 1.7), .45);
+  // 町と 神殿の あかりが ゆらめく
+  PN.lamps.forEach(([x, y], i) => radial(c, x, y, 14 + 4 * Math.sin(t * 5 + i), '255,180,80', .32 + .18 * Math.sin(t * 6.3 + i * 1.9)));
+  PN.wall.forEach(([x, y], i) => radial(c, x, y, 20, '255,190,100', .14 + .1 * Math.sin(t * 2 + i * 1.3)));
+  radial(c, PN.door[0], PN.door[1], 50 + 6 * Math.sin(t * 2.2), '255,200,110', .38);
+  // 天使が かがやいて いる（ことばの あと もっと かがやく）
+  PN.angels.forEach(([x, y], i) => {
+    const a = (.2 + .45 * win) * (.8 + .2 * Math.sin(t * 2 + i * 2));
+    radial(c, x, y + Math.sin(t * 1.2 + i) * 4, 80 + 40 * win, '255,230,170', a);
+  });
+  // イエスさまの まわりの 光
+  const pulse = .85 + .15 * Math.sin(t * 2);
+  radial(c, PN.jHead[0], PN.jHead[1], 50 + 40 * win, '255,236,190', (.2 + .45 * win) * pulse);
+  radial(c, PN.jBody[0], PN.jBody[1], 110 + 120 * win, '255,215,140', .06 + .2 * win);
+  // 天使から ふる 光の つぶ
+  BSP.forEach((p, i) => {
+    const [ax, ay] = PN.angels[i % 2], k = (p.a + t * (.04 + .03 * p.b)) % 1;
+    const x = ax + (p.c - .5) * 140 + Math.sin(t + i) * 8, y = ay - 30 + k * 280;
+    const a = (.15 + .5 * win) * Math.sin(k * Math.PI);
+    if (a > 0) { c.fillStyle = `rgba(255,240,195,${a})`; c.beginPath(); c.arc(x, y, 1.4 + p.b * 1.6, 0, 7); c.fill(); }
+  });
+  // いただきから こぼれ おちる 小石（とても 高い）
+  for (let i = 0; i < 5; i++) {
+    const k = (i / 5 + t * .22) % 1, x = PN.ledge[0] + 18 + i * 6 + k * 14, y = PN.ledge[1] + k * k * 700;
+    c.fillStyle = `rgba(255,220,160,${.55 * (1 - k)})`; c.fillRect(x - 1.2, y - 1.2, 2.4, 2.4);
+  }
+  if (G.c2win) {
+    const k = Math.min(1, (t - G.c2win) / 2.2);
+    if (k < 1) { c.strokeStyle = `rgba(255,236,180,${.6 * (1 - k)})`; c.lineWidth = 5; c.beginPath(); c.arc(PN.jHead[0], PN.jHead[1] + 60, 30 + k * 560, 0, 7); c.stroke(); }
+  }
+  c.globalCompositeOperation = 'source-over';
+  // かげの まわりの くらい かぜ（ことばで しりぞけられると うすれる）
+  for (let i = 0; i < 6; i++) {
+    const k = (i / 6 + t * .07) % 1, x = 60 + k * 360, y = 120 + (i * 61) % 200 + Math.sin(t + i) * 14;
+    const a = .2 * Math.sin(k * Math.PI) * (.4 + .6 * dk) * (1 - .85 * win);
+    if (a > 0) { const g = c.createRadialGradient(x, y, 3, x, y, 70); g.addColorStop(0, `rgba(8,4,16,${a})`); g.addColorStop(1, 'rgba(8,4,16,0)'); c.fillStyle = g; c.fillRect(x - 70, y - 70, 140, 140); }
+  }
+  if (win > 0) { c.fillStyle = `rgba(3,2,10,${.35 * win})`; c.beginPath(); c.ellipse(PN.devil[0] - 10, PN.devil[1] + 20, 55, 120, 0, 0, 7); c.fill(); }
+  c.restore();
+}
 async function baptismEvent() {
   G.bgmLock = true; stopBgm(1);
   await fadeOut(.6);
@@ -1079,20 +1229,25 @@ async function wMid() {
   await say(['かわきの 大モヤモヤは はれて きえた！', 'ページくん「イエスさまは 南へ つれて いかれた みたい。\nいそごう！」']);
 }
 // たしかめ よう（ブラウザで え だけを 見る とき）
-R.c2art = { drawBaptism, drawBaptismArt, drawStones, drawPinnacle, drawKingdoms, figure, cloud, dove, ART }; // figure などは 3しょうでも つかう
+R.c2art = { drawBaptism, drawBaptismArt, drawStones, drawStonesArt, drawPinnacle, drawPinnacleArt, drawKingdoms, figure, cloud, dove, ART }; // figure などは 3しょうでも つかう
 // まどわしの え（あらの・神殿の やね・高い 山）
 async function tempt1() {
   G.bgmLock = true; stopBgm(.8);
-  await say(['イエスさまが いわの 上に すわって いのって いた。', 'イエスさまは 40日の あいだ なにも たべず、\nとても おなかが すいて いた。\n（マタイ 4:2）', 'ページくん「イエスさま……！」']);
-  await R.bigArt('jesus', 'あらのの まどわし①\n石を パンに');
-  await cut(drawStones);
-  sfx.dark(); R.shake(.5); playBgm('boss');
+  await say(['イエスさまが あらのに ひとり たって いた。', 'イエスさまは 40日の あいだ なにも たべず、\nとても おなかが すいて いた。\n（マタイ 4:2）', 'ページくん「イエスさま……！」']);
+  G.c2t0 = G.t; G.c2dk = 0; G.c2win = 0;
+  await cut(drawStonesArt);
+  G.c2t0 = G.t;
+  await say('ほしの 下で、イエスさまは しずかに\n神さまに いのって いた。');
+  sfx.dark(); R.shake(.5); playBgm('boss'); G.c2dk = G.t;
   await say([
     'すると、くらい かげが イエスさまに ちかづいた。',
     'まどわしの かげ「おまえが 神の 子なら、\nこの 石が パンに なる ように 命じて みろ。」\n（マタイ 4:3）',
+  ]);
+  G.c2win = G.t; sfx.light();
+  await say([
     'イエスさま「『人は パンだけで 生きるのでは なく、\n神さまの 口から 出る ひとつ ひとつの\nことばで 生きる』と かいて ある。」\n（マタイ 4:4）',
   ]);
-  sfx.light(); await flash(.8, .6);
+  await flash(.8, .6);
   await learnVerse(V.bread);
   await say(['まどわしの かげ「……ちっ。では、こちらへ こい！」', 'かげは イエスさまを つつみこみ、\nどこかへ つれさって しまった！']);
   await endCut();
@@ -1113,16 +1268,23 @@ async function tempt1() {
 async function tempt2() {
   G.bgmLock = true; stopBgm(.8);
   await say(['イエスさまが がけの はしに たって いた。', 'ページくん「イエスさま！」']);
-  await R.bigArt('jesus', 'あらのの まどわし②\n神殿の いちばん 高い ところ');
-  await cut(drawPinnacle);
-  sfx.dark(); playBgm('boss');
+  G.c2t0 = G.t; G.c2dk = 0; G.c2win = 0;
+  await cut(drawPinnacleArt);
+  G.c2t0 = G.t;
+  playBgm('boss');
   await say([
     'まどわしの かげは イエスさまを、エルサレムの\n神殿の いちばん 高い ところに たたせた。\n（マタイ 4:5）',
+  ]);
+  sfx.dark(); G.c2dk = G.t;
+  await say([
     'まどわしの かげ「神の 子なら、ここから とびおりて みろ。\n天使たちが うけとめて くれると かいて あるだろう？」\n（マタイ 4:6）',
     'ページくん「まどわしの かげまで 聖書の ことばを つかってる……！\nでも、まちがった つかいかただ！」',
+  ]);
+  G.c2win = G.t; sfx.light();
+  await say([
     'イエスさま「『あなたの 神で ある 主を\nためしては ならない』とも かいて ある。」\n（マタイ 4:7）',
   ]);
-  sfx.light(); await flash(.8, .6);
+  await flash(.8, .6);
   await say('まどわしの かげ「……ぐぬぬ。ならば、もっと 高い ところへ！」');
   await endCut();
   set('c2_t2');
