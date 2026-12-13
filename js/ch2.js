@@ -865,6 +865,90 @@ function drawKingdoms(c) {
   tempterArt(c, 182, 92 + Math.sin(t * 1.6) * 3, .66, 1 - .6 * lit);
   c.strokeStyle = `rgba(40,10,60,${.85 * (1 - lit)})`; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(160, 64); c.quadraticCurveTo(110, 30 + Math.sin(t * 1.5) * 4, 40, 70); c.stroke();
 }
+/* ヨルダン川の バプテスマ（ユーザーの 絵 img/scenes/baptism.jpg を そのまま つかって うごかす）
+   カメラ：ヨハネが 水を そそぐ ところ → 天が ひらける（上へ）→ 光を たどって イエスさまの 上へ（下へ・よる）
+   うごき：光の すじが ゆれる・はとが かがやく・水の しずく・まわりの 水の わ・光の つぶ */
+const BAPT_IMG = new Image(); BAPT_IMG.src = 'img/scenes/baptism.jpg';
+const BI = { w: 806, h: 1080, dove: [458, 112], hand: [440, 332], head: [454, 440], ring: [462, 830] };
+const BSP = Array.from({ length: 34 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawBaptismArt(c) {
+  if (!BAPT_IMG.complete || !BAPT_IMG.naturalWidth) return drawBaptism(c);
+  const t = G.t, op = G.c2open || 0, dv = G.c2dove || 0;
+  const ez = p => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
+  // カメラ（えの どこを まんなかに、どの はばで 見せるか）
+  const zt = Math.min(1, (t - (G.c2t0 || t)) / 14); // さいしょは ゆっくり よって いく
+  const s0 = [395, 385, lerp(700, 600, zt)], s1 = [456, 200, 720], s2 = [452, 420, 470];
+  const o = ez(op), d = ez(dv);
+  let cx = lerp(lerp(s0[0], s1[0], o), s2[0], d), cy = lerp(lerp(s0[1], s1[1], o), s2[1], d), vw = lerp(lerp(s0[2], s1[2], o), s2[2], d);
+  vw += Math.sin(t * .5) * 6; // いきを する ように すこし うごく
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(BI.w - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(BI.h - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save();
+  c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(BAPT_IMG, 0, 0, BI.w, BI.h);
+  const [dx, dy] = BI.dove;
+  // 天が ひらく まえは 上の ほうを くらく する
+  if (op < 1) {
+    const dk = c.createLinearGradient(0, 0, 0, 420);
+    dk.addColorStop(0, `rgba(4,4,14,${.72 * (1 - o)})`); dk.addColorStop(.75, `rgba(4,4,14,${.45 * (1 - o)})`); dk.addColorStop(1, 'rgba(4,4,14,0)');
+    c.fillStyle = dk; c.fillRect(0, 0, BI.w, 420);
+  }
+  c.globalCompositeOperation = 'lighter';
+  // 光の すじ（はとから 下へ）
+  const rays = .12 + .38 * o + .2 * d;
+  for (let i = 0; i < 9; i++) {
+    const ang = Math.PI / 2 + (i - 4) * .085 + Math.sin(t * .7 + i * 1.7) * .025, len = 640, wd = .03 + .015 * Math.sin(t * 1.3 + i);
+    const a = rays * (.55 + .45 * Math.sin(t * 1.1 + i * 2.1));
+    const gr = c.createLinearGradient(dx, dy, dx + Math.cos(ang) * len, dy + Math.sin(ang) * len);
+    gr.addColorStop(0, `rgba(255,226,150,${a * .55})`); gr.addColorStop(1, 'rgba(255,210,120,0)');
+    c.fillStyle = gr; c.beginPath(); c.moveTo(dx, dy);
+    c.lineTo(dx + Math.cos(ang - wd) * len, dy + Math.sin(ang - wd) * len); c.lineTo(dx + Math.cos(ang + wd) * len, dy + Math.sin(ang + wd) * len); c.fill();
+  }
+  // はとの かがやき
+  const pulse = .85 + .15 * Math.sin(t * 2.4);
+  const dr = (110 + 90 * d) * pulse, dg = c.createRadialGradient(dx, dy, 4, dx, dy, dr);
+  dg.addColorStop(0, `rgba(255,250,225,${(.2 + .55 * o + .25 * d) * pulse})`); dg.addColorStop(.4, `rgba(255,225,150,${.12 + .3 * o})`); dg.addColorStop(1, 'rgba(255,210,120,0)');
+  c.fillStyle = dg; c.fillRect(dx - dr, dy - dr, dr * 2, dr * 2);
+  // 光の つぶ（光の すじの 中を ゆっくり おりる）
+  BSP.forEach(p => {
+    const k = (p.a + t * (.035 + .03 * p.b)) % 1, y = dy + 30 + k * 520, spread = 20 + (y - dy) * .32;
+    const x = dx + (p.c - .5) * 2 * spread + Math.sin(t + p.b * 6) * 6;
+    const a = (.25 + .75 * o) * Math.sin(k * Math.PI) * (.5 + .5 * Math.sin(t * 3 + p.c * 9));
+    if (a <= 0) return;
+    c.fillStyle = `rgba(255,240,190,${a})`; const r = 1.6 + 2 * p.b;
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  });
+  // 手から おちる 水の しずく
+  const [hx, hy] = BI.hand, [jx, jy] = BI.head;
+  for (let i = 0; i < 12; i++) {
+    const k = (i / 12 + t * .9) % 1, x = hx + (i % 4 - 1.5) * 5 + (jx - hx) * k, y = hy + (jy - 55 - hy) * k * k + 4;
+    c.fillStyle = `rgba(255,236,190,${.65 * Math.sin(k * Math.PI)})`;
+    c.beginPath(); c.ellipse(x, y, 1.6, 4.2, 0, 0, 7); c.fill();
+  }
+  // イエスさまの 上に とどまる 光
+  if (d > 0) {
+    const hr = 120 * d, hg = c.createRadialGradient(jx, jy - 20, 6, jx, jy - 20, hr);
+    hg.addColorStop(0, `rgba(255,246,205,${.45 * d * pulse})`); hg.addColorStop(1, 'rgba(255,220,140,0)');
+    c.fillStyle = hg; c.fillRect(jx - hr, jy - 20 - hr, hr * 2, hr * 2);
+  }
+  // 水の わ
+  const [rx, ry] = BI.ring;
+  c.lineWidth = 2.2;
+  for (let i = 0; i < 4; i++) {
+    const k = (i / 4 + t * .16) % 1, r = 70 + k * 230;
+    c.strokeStyle = `rgba(255,214,140,${.32 * (1 - k)})`;
+    c.beginPath(); c.ellipse(rx, ry, r, r * .16, 0, 0, 7); c.stroke();
+  }
+  // 水の きらめき
+  for (let i = 0; i < 18; i++) {
+    const p = BSP[i], x = 220 + p.a * 420, y = 860 + p.b * 180, a = Math.max(0, Math.sin(t * 2.2 + p.c * 12)) * .5;
+    c.fillStyle = `rgba(255,224,150,${a})`; c.fillRect(x - 6, y - .8, 12, 1.6);
+  }
+  c.restore();
+}
 async function baptismEvent() {
   G.bgmLock = true; stopBgm(1);
   await fadeOut(.6);
@@ -877,9 +961,9 @@ async function baptismEvent() {
     'バプテスマのヨハネ「わたしこそ、あなたから バプテスマを\nうけなければ ならないのに……。」\n（マタイ 3:14）',
     'イエスさま「いまは そうさせて ほしい。\nこう して 神さまの 正しい ことを\nすべて おこなうのが ふさわしいのです。」\n（マタイ 3:15）',
   ]);
-  G.c2open = 0; G.c2dove = 0;
-  await R.bigArt('jesus', 'ヨルダン川の バプテスマ');
-  await cut(drawBaptism);
+  G.c2open = 0; G.c2dove = 0; G.c2t0 = G.t;
+  await cut(drawBaptismArt);
+  G.c2t0 = G.t;
   playBgm('night');
   await say('イエスさまは バプテスマを うけて、すぐに 水から あがられた。');
   sfx.light();
@@ -995,7 +1079,7 @@ async function wMid() {
   await say(['かわきの 大モヤモヤは はれて きえた！', 'ページくん「イエスさまは 南へ つれて いかれた みたい。\nいそごう！」']);
 }
 // たしかめ よう（ブラウザで え だけを 見る とき）
-R.c2art = { drawBaptism, drawStones, drawPinnacle, drawKingdoms, figure, cloud, dove, ART }; // figure などは 3しょうでも つかう
+R.c2art = { drawBaptism, drawBaptismArt, drawStones, drawPinnacle, drawKingdoms, figure, cloud, dove, ART }; // figure などは 3しょうでも つかう
 // まどわしの え（あらの・神殿の やね・高い 山）
 async function tempt1() {
   G.bgmLock = true; stopBgm(.8);
