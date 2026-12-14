@@ -708,13 +708,72 @@ function drawBirth(c) {
   c.fillStyle = '#141420'; c.fillRect(1, 6, 14, 8); c.fillStyle = '#7a5030'; c.fillRect(2, 7, 12, 6); c.fillStyle = '#e8c860'; c.fillRect(2, 6, 12, 2);
   R.drawPerson(0, -4, 'down', 0, 'baby'); c.restore();
 }
+/* ベツレヘムの 家畜小屋（ユーザーの 絵 img/scenes/nativity.jpg を そのまま つかって うごかす）
+   カメラ：星 → 小屋の 中へ おりる → 赤ちゃんに よる。G.c1born で 赤ちゃんの 光が ひろがる */
+const NATIV_IMG = new Image(); NATIV_IMG.src = 'img/scenes/nativity.jpg';
+const NV = { w: 806, h: 1080, star: [506, 62], baby: [372, 662], mary: [318, 500], joseph: [528, 400], ox: [190, 436], donkey: [380, 402],
+  straw: [[200, 745], [260, 770], [330, 735], [420, 720], [500, 705], [540, 760], [300, 940], [420, 980], [560, 960], [660, 1010], [240, 1010]] };
+const NSP = Array.from({ length: 40 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawNativityArt(c) {
+  if (!NATIV_IMG.complete || !NATIV_IMG.naturalWidth) return drawBirth(c);
+  const t = G.t, t0 = G.c1t0 || t, ez = p => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
+  const born = G.c1born ? ez(Math.min(1, (t - G.c1born) / 3)) : 0;
+  const down = ez(Math.min(1, (t - t0) / 7)); // 星から 小屋の 中へ
+  const near = G.c1born ? ez(Math.min(1, Math.max(0, (t - G.c1born - 2) / 14))) : 0; // 赤ちゃんに よって いく
+  const s0 = [lerp(506, 420, down), lerp(150, 470, down), lerp(560, 806, down)], s1 = [390, 600, 520];
+  let cx = lerp(s0[0], s1[0], near), cy = lerp(s0[1], s1[1], near), vw = lerp(s0[2], s1[2], near) + Math.sin(t * .5) * 5;
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(NV.w - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(NV.h - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(NATIV_IMG, 0, 0, NV.w, NV.h);
+  const rad = (x, y, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  // うまれる まえは 赤ちゃんの まわりを すこし くらく
+  if (born < 1) rad(NV.baby[0], NV.baby[1], 170, '6,4,10', .55 * (1 - born));
+  c.globalCompositeOperation = 'lighter';
+  // 星の かがやきと 下へ のびる 光
+  const [sx, sy] = NV.star, tw = .8 + .2 * Math.sin(t * 2.3);
+  rad(sx, sy, 90 * tw, '255,226,150', .5);
+  c.strokeStyle = `rgba(255,240,200,${.55 * tw})`; c.lineWidth = 2;
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4 + t * .05, l = (i % 2 ? 26 : 54) * tw; c.beginPath(); c.moveTo(sx - Math.cos(a) * l, sy - Math.sin(a) * l); c.lineTo(sx + Math.cos(a) * l, sy + Math.sin(a) * l); c.stroke(); }
+  const beam = c.createLinearGradient(sx, sy, NV.baby[0], NV.baby[1]);
+  beam.addColorStop(0, `rgba(255,230,160,${.16 + .14 * born})`); beam.addColorStop(1, 'rgba(255,220,140,0)');
+  c.fillStyle = beam; c.beginPath(); c.moveTo(sx - 4, sy); c.lineTo(sx + 4, sy); c.lineTo(NV.baby[0] + 60, NV.baby[1] - 40); c.lineTo(NV.baby[0] - 60, NV.baby[1] - 40); c.fill();
+  // そらの 星が またたく
+  for (let i = 0; i < 22; i++) { const p = NSP[i], x = 320 + p.a * 420, y = 20 + p.b * 220, a = .55 * Math.max(0, Math.sin(t * (1 + p.c) + i * 2.1)); if (a > 0) { c.fillStyle = `rgba(255,240,210,${a})`; c.fillRect(x - 1.2, y - 1.2, 2.4, 2.4); } }
+  // 赤ちゃんの 光（うまれると ひろがって、マリアと ヨセフの かおを てらす）
+  const pulse = .85 + .15 * Math.sin(t * 2.2);
+  rad(NV.baby[0], NV.baby[1], (60 + 150 * born) * pulse, '255,230,160', (.25 + .45 * born) * pulse);
+  rad(NV.mary[0], NV.mary[1], 70, '255,215,140', .18 * born * pulse);
+  rad(NV.joseph[0], NV.joseph[1], 70, '255,215,140', .14 * born * pulse);
+  // 光の つぶが 赤ちゃんから ふわっと のぼる
+  NSP.forEach((p, i) => {
+    const k = (p.a + t * (.05 + .04 * p.b)) % 1, x = NV.baby[0] + (p.c - .5) * 160 * (.4 + k) + Math.sin(t + i) * 6, y = NV.baby[1] - k * 260;
+    const a = (.15 + .65 * born) * Math.sin(k * Math.PI);
+    if (a > 0) { c.fillStyle = `rgba(255,240,195,${a})`; c.beginPath(); c.arc(x, y, 1.4 + p.b * 1.8, 0, 7); c.fill(); }
+  });
+  // わらが きらっと ひかる
+  NV.straw.forEach(([x, y], i) => { const a = .4 * Math.max(0, Math.sin(t * 1.7 + i * 2.3)); if (a > 0) { c.fillStyle = `rgba(255,226,150,${a})`; c.fillRect(x - 7, y - .8, 14, 1.6); } });
+  c.globalCompositeOperation = 'source-over';
+  // うしと ろばの しろい いき
+  [[NV.ox, 0], [NV.donkey, 1.7]].forEach(([[x, y], ph]) => {
+    const k = ((t * .35 + ph) % 1), a = .16 * Math.sin(k * Math.PI);
+    if (a > 0) rad(x + 8 + k * 26, y + 6 - k * 22, 10 + k * 22, '230,225,210', a);
+  });
+  c.restore();
+}
+R.c1art = Object.assign(R.c1art || {}, { drawNativityArt }); // たしかめ よう
 async function birthEvent() {
   set('c1_born'); setParty([]);
   G.bgmLock = true; stopBgm(1);
   await say(['家畜小屋の 中は、わらの においが した。', 'マリアを わらの 上に やすませた。']);
-  await R.bigArt(['mary', 'joseph'], 'ベツレヘムの 家畜小屋');
-  await cut(drawBirth);
-  await wait(.6);
+  G.c1t0 = G.t; G.c1born = 0;
+  await cut(drawNativityArt);
+  G.c1t0 = G.t;
+  await say('ベツレヘムの そらに、ひときわ あかるい 星が かがやいて いた。');
+  G.c1born = G.t;
   sfx.light();
   playBgm('night');
   await say([
@@ -1025,13 +1084,12 @@ maps.desert = {
     { id: 'spring', x: 16, y: 9, pal: 'trav', still: true, talk: async () => { await say('らくだつかい「オアシスは さばくの たからもの。\nさばくの モヤモヤは どくを つかうから 気を つけて。」'); await inn(6, { text: 'らくだつかい「わたしの テントで やすんで いくかい？\nひとばん 6デナリだよ。」' }); } },
     { id: 'deBoss', x: 13, y: 20, pal: 'moya-c1_boss', when: f => !f.c1_boss, talk: deBoss },
   ],
-  triggers: [{ x: 9, y: 19, w: 10, h: 1, when: f => !f.c1_boss && !f.c1_bossSeen, run: async () => { set('c1_bossSeen'); await deBoss(); } }],
 };
 async function deBoss() {
   G.bgmLock = true; stopBgm(.6); sfx.dark();
   R.shake(.6);
   await say([
-    'うしろから、つめたい 風が ふいて きた……',
+    'まえから、つめたい 風が ふいて きた……',
     '？？？「まて……！ ゆるさぬ……！\nわたしより えらい 王など、いては ならぬ……！」',
     'ページくん「ヘロデ王の 心の『ねたみ』が、\n大きな モヤモヤに なって おいかけて きたんだ！」',
     'マリア「この子を まもって……！」',

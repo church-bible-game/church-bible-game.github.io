@@ -1182,8 +1182,8 @@ for (const id in DISCIPLES) {
 // べつの よびかた（3しょうの「シモン」は ペテロ。ねっしんとうの シモンが でる ときは べつの なまえで はなさせる）
 Object.assign(FACE_NAMES, { 'シモン': 'peter', 'シモン・ペテロ': 'peter', 'ナタナエル': 'bartholomew', 'ヤコブ': 'jamesZ', 'レビ': 'matthew', 'ねっしんとうの シモン': 'simon' });
 /* つくった 人から もらった え（img/faces/○○.jpg）。ある 人は ドットの かおの かわりに これを 見せる。
-   こどもの イエスさま（jesusKid）・天使・博士・ページくんは え が ないので いままでの かお。 */
-const PHOTO_IDS = ['jesus', 'mary', 'joseph', 'peter', 'andrew', 'jamesZ', 'john', 'philip', 'bartholomew', 'thomas', 'matthew', 'jamesA', 'thaddaeus', 'simon', 'judas'];
+   こどもの イエスさま（jesusKid）は 12さいの え。天使・博士・ページくんは え が ないので いままでの かお。 */
+const PHOTO_IDS = ['jesus', 'jesusKid', 'mary', 'joseph', 'peter', 'andrew', 'jamesZ', 'john', 'philip', 'bartholomew', 'thomas', 'matthew', 'jamesA', 'thaddaeus', 'simon', 'judas'];
 const PHOTO = {};
 PHOTO_IDS.forEach(id => { const im = new Image(); im.src = `img/faces/${id}.jpg`; PHOTO[id] = im; });
 const photoOk = k => PHOTO[k] && PHOTO[k].complete && PHOTO[k].naturalWidth > 0;
@@ -2344,6 +2344,16 @@ function syncFoeImgs() {
   const list = G.scene === 'battle' ? ((G.foes && G.foes.length) ? G.foes : (G.enemy ? [G.enemy] : [])) : [];
   const want = list.filter(e => e.img && (e.hp > 0 || e.fade > 0));
   for (const [e, el] of FOE_IMG) if (!want.includes(e)) { el.remove(); FOE_IMG.delete(e); }
+  // 下の まど（ことば・コマンド）に かくれない ように、まどの 上の 見える ところに あわせて 大きく する
+  if (want.length) {
+    const lay = foeLayer.getBoundingClientRect();
+    let top = lay.bottom;
+    [msgEl, menuEl].forEach(w => { if (w && !w.classList.contains('hidden')) top = Math.min(top, w.getBoundingClientRect().top); });
+    const avail = lay.height ? Math.max(40, Math.min(100, (top - lay.top) / lay.height * 100)) : 62;
+    const feet = 2 + Math.min(86, Math.max(66, avail * 1.3)); // うえは 2%。大きく 見せ、あしもとは まどの うしろに すこし かくれても よい
+    G.foeFeet = G.foeFeet ? G.foeFeet + (feet - G.foeFeet) * .2 : feet; // まどが かわっても なめらかに
+  }
+  const FEET = G.foeFeet || 68, FH = FEET - 2;
   want.forEach(e => {
     let el = FOE_IMG.get(e);
     if (!el) { el = new Image(); el.className = 'foeimg'; el.alt = ''; el.src = `img/bosses/${e.img}.jpg`; foeLayer.appendChild(el); FOE_IMG.set(e, el); }
@@ -2352,7 +2362,8 @@ function syncFoeImgs() {
     const bob = Math.sin(G.t * 1.6 + (e.ph || 0)) * .8; // すこし ゆれる（%）
     const blink = e.hit > 0 && Math.floor(e.hit * 20) % 2 === 0;
     el.style.left = (cx / W * 100) + '%';
-    el.style.bottom = `calc(38% - ${((e.by || 0) / H * 100).toFixed(2)}% + ${bob.toFixed(2)}%)`;
+    el.style.height = FH.toFixed(2) + "%";
+    el.style.bottom = `calc(${(100 - FEET).toFixed(2)}% - ${((e.by || 0) / H * 100).toFixed(2)}% + ${bob.toFixed(2)}%)`;
     el.style.transform = `translateX(-50%) scale(${zs.toFixed(3)})`;
     el.style.opacity = blink ? 0 : (Math.max(0, Math.min(1, e.fade)) * (1 - .75 * Math.min(1, G.jesusIn || 0)) * (1 - Math.min(1, Math.max(0, G.fade || 0)))).toFixed(3);
     el.style.filter = G.flash > 0 ? `brightness(${(1 + G.flash * 1.5).toFixed(2)})` : '';
@@ -2362,7 +2373,7 @@ function syncFoeImgs() {
 function drawEnemy(E) {
   if (E.img) { // え は syncFoeImgs で かさねる。ここでは あしもとの かげ だけ
     ctx.save(); ctx.globalAlpha = Math.max(0, E.fade) * .5; ctx.fillStyle = '#000';
-    ctx.beginPath(); ctx.ellipse(E.bx != null ? E.bx : W / 2, 112 + (E.by || 0) * .4, 34 * (E.sz || 1), 5, 0, 0, 7); ctx.fill(); ctx.restore();
+    ctx.beginPath(); ctx.ellipse(E.bx != null ? E.bx : W / 2, H * (G.foeFeet || 68) / 100 - 2 + (E.by || 0) * .4, 44 * (E.sz || 1), 6, 0, 0, 7); ctx.fill(); ctx.restore();
     return;
   }
   if (E.hit > 0 && Math.floor(E.hit * 20) % 2 === 0) return;
@@ -3050,7 +3061,7 @@ function onStep() {
     const list = z ? z.list : enc.list;
     if (list && list.length) {
       const rare = enc.rare || (CHAPTERS[G.save.ch] || {}).rare;
-      if (rare && ENEMIES[rare] && Math.random() < .03) run(() => battle(rare, { wild: true }));
+      if (rare && ENEMIES[rare] && Math.random() < (G.save.diff === 'gentle' ? .1 : .03)) run(() => battle(rare, { wild: true }));
       else { const n = G.save.ch >= 2 ? groupSize() : 1; run(() => battle(Array.from({ length: n }, () => pick(list)), { wild: true })); }
     }
   }
