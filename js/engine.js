@@ -2807,8 +2807,8 @@ async function battle(key, opt = {}) {
   foes.forEach(e => { if (e.big) { e.hp = e.max = Math.round(e.hp * 1.2); e.atk = Math.round(e.atk * 1.08); } });
   // ふつう・やさしいでは じっくり えらべる。てきの こうげきを すこし よわく（ふつう 0.85ばい）
   if (!isHard()) foes.forEach(e => { e.atk = Math.max(1, Math.round(e.atk * .85)); });
-  // やさしい：ふつうから さらに てきの こうげきと HPを 7わりに
-  if (G.save.diff === 'gentle') foes.forEach(e => { e.atk = Math.max(1, Math.round(e.atk * .7)); e.hp = e.max = Math.max(1, Math.round(e.hp * .7)); });
+  // やさしい：てきの HPは 70%、こうげきは ふつうの 70%（ボスは 50%）、けいけんちは 2ばい
+  if (G.save.diff === 'gentle') foes.forEach(e => { e.atk = Math.max(1, Math.round(e.atk * (e.big ? .5 : .7))); e.hp = e.max = Math.max(1, Math.round(e.hp * .7)); e.exp = e.exp * 2; });
   placeFoes(foes);
   G.tipHeal = false; G.guards = {};
   G.bgmLock = true; stopBgm(.1);
@@ -2931,7 +2931,7 @@ async function levelUps() {
 // えらぶ じゅん：やさしい（gentle）／ふつう（easy：まえの「やさしい」と おなじ）／むずかしい（hard）
 const DIFF_KEYS = ['gentle', 'easy', 'hard'];
 const DIFF_DESC = [
-  'じっくり えらんで たたかえる。\nてきの こうげきも HPも\nふつうより ずっと よわい。',
+  'じっくり えらんで たたかえる。\nてきの こうげきも HPも\nふつうより ずっと よわい。\nもらえる けいけんちは 2ばい！',
   'じっくり えらんで たたかえる。\nてきの こうげきも すこし よわい。',
   `アクティブ せんとう！\nコマンドを ${ATB_SEC}びょう いないに\nえらばないと、てきが\nかってに こうげき して くる。\n\n（おにいさん・おねえさん むけ）`,
 ];
