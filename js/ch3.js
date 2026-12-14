@@ -1034,8 +1034,7 @@ async function bossEvent() {
 }
 async function calmEvent() {
   G.c3calm = 0; G.c3wake = 0;
-  await R.bigArt('jesus', 'あらしを しずめる');
-  await cut(drawStorm);
+  await cut(drawStormArt);
   playBgm('storm');
   await say(['でしたち「先生！ わたしたちが おぼれても\nかまわないのですか！」\n（マルコ 4:38）']);
   await R.animate(1, t => { G.c3wake = t; });
@@ -1387,6 +1386,76 @@ function drawLoaves(c) {
     c.globalAlpha = 1;
   }
 }
+/* あらしを しずめる（ユーザーの 絵 img/scenes/storm.jpg を そのまま つかって うごかす）
+   G.c3t0：はじまり（あらし）　G.c3wake：イエスさまが おきあがる（0〜1）　G.c3calm：なぎに なる（0〜1） */
+const STORM_IMG = new Image(); STORM_IMG.src = 'img/scenes/storm.jpg';
+const SM = { w: 806, h: 1080, moon: [682, 95], jHead: [474, 296], hand: [641, 282], jBody: [489, 445], men: [300, 470], bail: [148, 667],
+  spray: [[59, 333], [22, 519], [111, 741], [222, 852], [408, 800], [563, 726], [300, 900]] };
+const SSP = Array.from({ length: 70 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawStormArt(c) {
+  if (!STORM_IMG.complete || !STORM_IMG.naturalWidth) return drawStorm(c);
+  const t = G.t, ez = p => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
+  const cm = ez(Math.min(1, G.c3calm || 0)), k = 1 - cm, wk = ez(Math.min(1, G.c3wake || 0));
+  // カメラ：あらしの 中の でしたち → 手を あげる イエスさま → しずかな 湖と 月
+  const s0 = [290, 480, 600], s1 = [480, 330, 520], s2 = [470, 300, 806];
+  const lp = i => lerp(lerp(s0[i], s1[i], wk), s2[i], cm);
+  let cx = lp(0), cy = lp(1), vw = lp(2) + Math.sin(t * .5) * 5;
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(SM.w - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(SM.h - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  // あらしの あいだは ふねが ゆれる（なぎで とまる）
+  const sway = Math.sin(t * 1.7) * .012 * k + Math.sin(t * 4.3) * .004 * k, bob = (Math.sin(t * 2.1) * 8 + Math.sin(t * 5.3) * 3) * k;
+  c.save(); c.translate(SM.w / 2, SM.h); c.rotate(sway); c.translate(-SM.w / 2, -SM.h + bob);
+  c.drawImage(STORM_IMG, -12, -12, SM.w + 24, SM.h + 24);
+  c.restore();
+  const rad = (x, y, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  if (k > 0) {
+    // ぜんたいを くらく、月を くろい くもが かくす
+    c.fillStyle = `rgba(4,8,22,${.38 * k})`; c.fillRect(0, 0, SM.w, SM.h);
+    for (let i = 0; i < 8; i++) { const p = SSP[i], x = ((p.a * 900 + t * (40 + 30 * p.b)) % 1100) - 150, y = 40 + p.c * 260; rad(x, y, 150 + 80 * p.b, '6,10,24', .55 * k); }
+    rad(SM.moon[0], SM.moon[1], 90, '6,10,24', .7 * k);
+    // 右の しずかな 海も あれて 見える ように：くらく して 白い なみがしら
+    const sg = c.createLinearGradient(0, 470, 0, 800); sg.addColorStop(0, 'rgba(6,12,28,0)'); sg.addColorStop(.3, `rgba(6,12,28,${.55 * k})`); sg.addColorStop(1, `rgba(6,12,28,${.55 * k})`);
+    c.fillStyle = sg; c.fillRect(560, 470, SM.w - 560, SM.h - 470);
+    c.strokeStyle = `rgba(220,235,255,${.45 * k})`; c.lineWidth = 2.5;
+    for (let i = 0; i < 16; i++) { const p = SSP[i + 8], x = 560 + ((p.a * 260 + t * 60 * (1 + p.b)) % 280), y = 540 + p.c * 520, l = 20 + 26 * p.b; c.beginPath(); c.moveTo(x - l, y + 4); c.quadraticCurveTo(x, y - 6 - 4 * Math.sin(t * 3 + i), x + l, y + 4); c.stroke(); }
+    // つよい 雨
+    c.strokeStyle = `rgba(200,215,240,${.32 * k})`; c.lineWidth = 1.6;
+    for (let i = 0; i < 60; i++) { const p = SSP[i], y = ((p.a * SM.h + t * (700 + 300 * p.b)) % (SM.h + 80)) - 40, x = ((p.c * SM.w + y * .35) % SM.w); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 10, y - 32); c.stroke(); }
+  }
+  c.globalCompositeOperation = 'lighter';
+  // なみしぶき
+  SM.spray.forEach(([x, y], i) => {
+    for (let j = 0; j < 6; j++) {
+      const q = (t * 1.1 + i * .29 + j * .17) % 1, dx = (j - 2.5) * 12 * q, dy = -Math.sin(q * Math.PI) * (40 + 14 * (j % 3));
+      const a = (.15 + .55 * k) * (1 - q);
+      c.fillStyle = `rgba(220,235,255,${a})`; c.beginPath(); c.arc(x + dx, y + dy, 2.4, 0, 7); c.fill();
+    }
+  });
+  // かみなり（あらしの あいだ ときどき）
+  const lt = (t * .37) % 1;
+  if (k > .3 && lt < .035) { c.fillStyle = `rgba(210,220,255,${.35 * k * (1 - lt / .035)})`; c.fillRect(0, 0, SM.w, SM.h); }
+  // イエスさまの 光と、あげた 手（おきあがって しかる とき かがやく）
+  const pulse = .85 + .15 * Math.sin(t * 2);
+  rad(SM.jHead[0], SM.jHead[1], 60 + 40 * wk, '255,240,205', (.1 + .3 * wk + .15 * cm) * pulse);
+  rad(SM.hand[0], SM.hand[1], 40 + 60 * wk * k + 30 * cm, '255,245,215', (.15 + .5 * wk) * pulse * (1 - .4 * cm));
+  rad(SM.jBody[0], SM.jBody[1], 120 + 150 * cm, '230,235,255', .05 + .12 * cm);
+  // 光の わ（「だまれ、しずまれ！」で 手から ひろがる）
+  if (cm > 0 && cm < 1) { c.strokeStyle = `rgba(235,240,255,${.6 * (1 - cm)})`; c.lineWidth = 6; c.beginPath(); c.arc(SM.hand[0], SM.hand[1], 30 + cm * 800, 0, 7); c.stroke(); }
+  // なぎ：月が かがやき、湖に 月の みちが きらめく
+  rad(SM.moon[0], SM.moon[1], 80 + 40 * cm, '235,240,255', .15 + .45 * cm * pulse);
+  for (let i = 0; i < 40; i++) {
+    const p = SSP[i], y = 515 + p.a * 450, x = 711 + (p.c - .5) * (24 + (y - 515) * .18) + Math.sin(t * 1.4 + i) * 3;
+    const a = (.1 + .5 * cm) * Math.max(0, Math.sin(t * 2 + p.b * 13));
+    if (a > 0) { c.fillStyle = `rgba(235,240,255,${a})`; c.fillRect(x - 7, y - .8, 14, 1.6); }
+  }
+  for (let i = 0; i < 26; i++) { const p = SSP[i + 30], x = 500 + p.a * 300, y = 20 + p.b * 260, a = .6 * cm * Math.max(0, Math.sin(t * (1 + p.c) + i * 2)); if (a > 0) { c.fillStyle = `rgba(240,245,255,${a})`; c.fillRect(x - 1.2, y - 1.2, 2.4, 2.4); } }
+  c.globalCompositeOperation = 'source-over';
+  c.restore();
+}
 // あらしを しずめる（マルコ 4）
 function drawStorm(c) {
   const t = G.t, cm = G.c3calm || 0, k = 1 - cm, wk = G.c3wake || 0;
@@ -1422,7 +1491,7 @@ function drawStorm(c) {
   if (k > 0) { c.strokeStyle = `rgba(170,200,255,${.45 * k})`; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 50; i++) { const x = ((i * 37 + t * 150) % (W + 40)) - 20, y = ((i * 53 + t * 400) % (H + 20)) - 10; c.moveTo(x, y); c.lineTo(x - 4, y + 10); } c.stroke(); }
   if (cm > 0) { c.fillStyle = `rgba(255,250,220,${.35 * cm})`; for (let i = 0; i < 6; i++) c.fillRect(190 + Math.sin(t + i) * 3, 112 + i * 4, 12 - i, .8); }
 }
-R.c3art = { drawCatch, drawCatchArt, drawWine, drawWineArt, drawLoaves, drawLoavesArt, drawStorm }; // たしかめ よう
+R.c3art = { drawCatch, drawCatchArt, drawWine, drawWineArt, drawLoaves, drawLoavesArt, drawStorm, drawStormArt }; // たしかめ よう
 
 /* ---------- BGM（オリジナル曲） ---------- */
 const tracks = {
