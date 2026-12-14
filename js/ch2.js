@@ -1099,6 +1099,70 @@ function drawPinnacleArt(c) {
   if (win > 0) { c.fillStyle = `rgba(3,2,10,${.35 * win})`; c.beginPath(); c.ellipse(PN.devil[0] - 10, PN.devil[1] + 20, 55, 120, 0, 0, 7); c.fill(); }
   c.restore();
 }
+/* あらのの まどわし③ 高い 山（ユーザーの 絵 img/scenes/kingdoms.jpg）
+   G.c2t0：はじまり（国々を 見わたす）　G.c2dk：かげが さそう　G.c2rebuke：「さがれ、サタン！」　G.c2win：かげが にげる */
+const KING_IMG = new Image(); KING_IMG.src = 'img/scenes/kingdoms.jpg';
+const KG = { jHead: [252, 190], jBody: [245, 450], dFace: [172, 218], dEyes: [[166, 214], [180, 212]], hand: [386, 310], sun: [702, 382],
+  glints: [[752, 548, 7], [396, 508, 5], [748, 455, 6], [585, 640, 4], [700, 600, 4], [640, 520, 3], [470, 560, 3], [800, 600, 3], [560, 700, 3], [680, 700, 3], [520, 470, 3]],
+  boats: [[548, 466], [582, 470]] };
+function drawKingdomsArt(c) {
+  if (!KING_IMG.complete || !KING_IMG.naturalWidth) return drawKingdoms(c);
+  const t = G.t, t0 = G.c2t0 || t, dk = phaseOf('c2dk', 2.2), rb = ez3(Math.min(1, G.c2rebuke || 0)), win = phaseOf('c2win', 1.4);
+  // カメラ：国々と 太陽 → かげと さしだす 手 → イエスさま
+  const pan = ez3(Math.min(1, (t - t0) / 11));
+  const s0 = [lerp3(700, 620, pan), lerp3(420, 540, pan), lerp3(480, 640, pan)];
+  const s1 = [250, 250, 500], s2 = [300, 290, 680];
+  let cx = lerp3(lerp3(s0[0], s1[0], dk), s2[0], rb), cy = lerp3(lerp3(s0[1], s1[1], dk), s2[1], rb), vw = lerp3(lerp3(s0[2], s1[2], dk), s2[2], rb);
+  vw += Math.sin(t * .5) * 5;
+  artView(c, KING_IMG, cx, cy, vw);
+  // しりぞけられた かげは やみに しずむ
+  const gone = Math.max(rb * .35, win * .8);
+  if (gone > 0) { const g = c.createRadialGradient(60, 430, 20, 60, 430, 210); g.addColorStop(0, `rgba(4,2,10,${gone})`); g.addColorStop(1, 'rgba(4,2,10,0)'); c.fillStyle = g; c.fillRect(-120, 120, 540, 620); }
+  c.globalCompositeOperation = 'lighter';
+  // 太陽が ゆらめき、光の すじが ゆっくり まわる
+  const [sx, sy] = KG.sun, pulse = .85 + .15 * Math.sin(t * 1.6);
+  radial(c, sx, sy, 140 * pulse, '255,200,110', .4);
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6 + t * .04, l = 260 + 60 * Math.sin(t * .9 + i * 1.7), wd = .045;
+    const g = c.createLinearGradient(sx, sy, sx + Math.cos(a) * l, sy + Math.sin(a) * l);
+    g.addColorStop(0, `rgba(255,220,150,${.14 * pulse})`); g.addColorStop(1, 'rgba(255,210,130,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(a - wd) * l, sy + Math.sin(a - wd) * l); c.lineTo(sx + Math.cos(a + wd) * l, sy + Math.sin(a + wd) * l); c.fill();
+  }
+  // 海の きらめき
+  for (let i = 0; i < 26; i++) {
+    const p = PSP[i], x = sx - 70 + p.a * 140 + Math.sin(t + i) * 4, y = 420 + p.b * 70, a = .55 * Math.max(0, Math.sin(t * 2.4 + p.c * 14));
+    if (a > 0) { c.fillStyle = `rgba(255,232,170,${a})`; c.fillRect(x - 5, y - .7, 10, 1.4); }
+  }
+  // 国々の さかえ（かげが さそう あいだ きらきら ひかる）
+  const lure = .35 + .65 * dk * (1 - rb);
+  KG.glints.forEach(([x, y, r], i) => starGlint(c, x, y, r * (1 + .4 * lure), (.15 + .5 * lure) * Math.max(0, Math.sin(t * 1.8 + i * 2.1))));
+  KG.boats.forEach(([x, y], i) => radial(c, x, y - 4, 10, '255,230,170', .2 + .15 * Math.sin(t * 2 + i)));
+  // さしだす 手の あやしい 光と、かげの 目
+  radial(c, KG.hand[0], KG.hand[1], 40, '255,170,80', .35 * dk * (1 - rb) * (.6 + .4 * Math.sin(t * 2.5)));
+  const eye = dk * (1 - rb) * (.5 + .5 * Math.sin(t * 3));
+  KG.dEyes.forEach(([x, y]) => radial(c, x, y, 6, '255,80,40', .5 * eye));
+  // イエスさまの 光（「さがれ、サタン！」で つよく かがやく）
+  radial(c, KG.jHead[0], KG.jHead[1], 60 + 70 * rb, '255,240,200', (.12 + .45 * rb) * pulse);
+  radial(c, KG.jBody[0], KG.jBody[1], 160 + 220 * rb, '255,220,150', .05 + .22 * rb);
+  if (G.c2win) {
+    const k = Math.min(1, (t - G.c2win) / 2.2);
+    if (k < 1) { c.strokeStyle = `rgba(255,236,180,${.6 * (1 - k)})`; c.lineWidth = 6; c.beginPath(); c.arc(KG.jBody[0], KG.jBody[1] - 120, 40 + k * 700, 0, 7); c.stroke(); }
+  }
+  // 金の ちりが ただよう
+  BSP.forEach((p, i) => {
+    const k = (p.a + t * (.02 + .02 * p.b)) % 1, x = (p.c * ART_W + k * 200) % ART_W, y = 300 + p.b * 600 - Math.sin(k * Math.PI) * 50;
+    const a = .3 * Math.sin(k * Math.PI) * (.6 + .4 * Math.sin(t * 2 + i));
+    if (a > 0) { c.fillStyle = `rgba(255,226,160,${a})`; c.beginPath(); c.arc(x, y, 1.6 + p.b * 1.6, 0, 7); c.fill(); }
+  });
+  c.globalCompositeOperation = 'source-over';
+  // かげの まわりの くらい もや
+  for (let i = 0; i < 6; i++) {
+    const k = (i / 6 + t * .06) % 1, x = 20 + k * 260, y = 220 + (i * 83) % 420 + Math.sin(t + i) * 16;
+    const a = .2 * Math.sin(k * Math.PI) * (.4 + .6 * dk) * (1 - .9 * Math.max(rb, win));
+    if (a > 0) { const g = c.createRadialGradient(x, y, 3, x, y, 80); g.addColorStop(0, `rgba(8,4,16,${a})`); g.addColorStop(1, 'rgba(8,4,16,0)'); c.fillStyle = g; c.fillRect(x - 80, y - 80, 160, 160); }
+  }
+  c.restore();
+}
 async function baptismEvent() {
   G.bgmLock = true; stopBgm(1);
   await fadeOut(.6);
@@ -1229,7 +1293,7 @@ async function wMid() {
   await say(['かわきの 大モヤモヤは はれて きえた！', 'ページくん「イエスさまは 南へ つれて いかれた みたい。\nいそごう！」']);
 }
 // たしかめ よう（ブラウザで え だけを 見る とき）
-R.c2art = { drawBaptism, drawBaptismArt, drawStones, drawStonesArt, drawPinnacle, drawPinnacleArt, drawKingdoms, figure, cloud, dove, ART }; // figure などは 3しょうでも つかう
+R.c2art = { drawBaptism, drawBaptismArt, drawStones, drawStonesArt, drawPinnacle, drawPinnacleArt, drawKingdoms, drawKingdomsArt, figure, cloud, dove, ART }; // figure などは 3しょうでも つかう
 // まどわしの え（あらの・神殿の やね・高い 山）
 async function tempt1() {
   G.bgmLock = true; stopBgm(.8);
@@ -1306,12 +1370,15 @@ async function tempt3() {
   G.bgmLock = true; stopBgm(.8);
   if (!f.c2_t3seen) {
     await say(['山の いただきに、イエスさまが たって いた。']);
-    G.c2rebuke = 0;
-    await R.bigArt('jesus', 'あらのの まどわし③\n高い 山の 上');
-    await cut(drawKingdoms);
-    sfx.dark(); playBgm('boss');
+    G.c2rebuke = 0; G.c2t0 = G.t; G.c2dk = 0; G.c2win = 0;
+    await cut(drawKingdomsArt);
+    G.c2t0 = G.t;
+    playBgm('boss');
     await say([
       'まどわしの かげは、せかいの すべての 国と\nその さかえを イエスさまに 見せた。\n（マタイ 4:8）',
+    ]);
+    sfx.dark(); G.c2dk = G.t;
+    await say([
       'まどわしの かげ「もし わたしの まえに ひれふして おがむなら、\nこれを ぜんぶ おまえに やろう。」\n（マタイ 4:9）',
     ]);
     sfx.light(); await R.animate(.7, t => { G.c2rebuke = t; });
@@ -1319,6 +1386,7 @@ async function tempt3() {
       'イエスさま「さがれ、サタン！」',
       'イエスさま「『あなたの 神で ある 主を おがみ、\nただ 主に だけ つかえよ』と かいて ある。」\n（マタイ 4:10）',
     ]);
+    G.c2win = G.t;
     sfx.light(); await flash(1.2, .9); R.shake(.8);
     await say(['まどわしの かげは イエスさまの まえから にげだした！', 'まどわしの かげ「ぐ……ぐわぁぁ……！」']);
     await endCut();
