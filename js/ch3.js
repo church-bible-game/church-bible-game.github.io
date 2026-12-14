@@ -254,9 +254,9 @@ async function catchEvent() {
   const c = await choose(['「でも、おことば ですから……」', '「むだだと 思いますよ」']); hide();
   if (c === 1) await say(['ページくん「……{name}、シモンさんの かおを 見て。」', 'シモン「…………。」', 'シモン「いや。この かたの ことばだ。\nやって みよう。」']);
   await say('シモン「でも、おことば ですから、\nあみを おろして みましょう。」\n（ルカ 5:5）');
-  G.c3net = 0; G.c3boat2 = 0;
-  await R.bigArt(['jesus', 'peter'], 'ガリラヤの みずうみの 大りょう');
-  await cut(drawCatch);
+  G.c3net = 0; G.c3boat2 = 0; G.c3t0 = G.t; G.c3bow = 0; G.c3call = 0;
+  await cut(drawCatchArt);
+  G.c3t0 = G.t;
   playBgm('lake');
   await say('ふかい ところで あみを おろすと……。');
   sfx.light(); R.shake(.4);
@@ -266,7 +266,10 @@ async function catchEvent() {
   await say('シモン「たすけて くれ！ ヤコブ！ ヨハネ！\nもう 1そう ふねを もって きて くれ！」');
   await R.animate(2.2, t => { G.c3boat2 = t; });
   sfx.fanfare();
-  await say(['2そうの ふねは さかなで いっぱいに なって、\nしずみそうに なった。\n（ルカ 5:7）', 'シモンは イエスさまの まえに ひれふした。', 'シモン「主よ、わたしから はなれて ください。\nわたしは つみぶかい 人間です。」\n（ルカ 5:8）']);
+  await say('2そうの ふねは さかなで いっぱいに なって、\nしずみそうに なった。\n（ルカ 5:7）');
+  G.c3bow = G.t;
+  await say(['シモンは イエスさまの まえに ひれふした。', 'シモン「主よ、わたしから はなれて ください。\nわたしは つみぶかい 人間です。」\n（ルカ 5:8）']);
+  G.c3call = G.t; sfx.light();
   await say(['イエスさま「こわがる ことは ない。」', 'イエスさま「わたしに ついて きなさい。\nあなたがたを、人を とる りょうしに して あげよう。」\n（マタイ 4:19）']);
   await learnVerse(V.follow);
   await endCut();
@@ -1098,6 +1101,73 @@ function waves(c, y0, amp, col, sp, ph) {
   for (let x = 0; x <= W; x += 4) c.lineTo(x, y0 + Math.sin(x * .045 + G.t * sp + ph) * amp + Math.sin(x * .11 + G.t * sp * 1.7) * amp * .3);
   c.lineTo(W, H); c.closePath(); c.fill();
 }
+/* たいりょう（ユーザーの 絵 img/scenes/catch.jpg を そのまま つかって うごかす）
+   G.c3t0：はじまり（イエスさまが ゆびさす）　G.c3net：あみが おもく なる（0〜1）　G.c3boat2：もう 1そう（0〜1）
+   G.c3bow：シモンが ひれふす　G.c3call：「わたしに ついて きなさい」 */
+const CATCH_IMG = new Image(); CATCH_IMG.src = 'img/scenes/catch.jpg';
+const CT = { w: 806, h: 1080, jHead: [593, 126], jBody: [593, 333], hand: [485, 285], sun: [713, 202], peter: [348, 378],
+  fish: [[400, 726], [415, 874], [504, 808], [578, 874], [697, 926], [474, 985], [741, 882], [622, 956], [560, 820], [650, 1000]],
+  splash: [[741, 882], [652, 1030], [785, 985], [689, 956], [600, 1050]] };
+const CSP = Array.from({ length: 36 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawCatchArt(c) {
+  if (!CATCH_IMG.complete || !CATCH_IMG.naturalWidth) return drawCatch(c);
+  const t = G.t, t0 = G.c3t0 || t, ez = p => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
+  const ph = (k, s = 1.8) => G[k] ? ez(Math.min(1, (t - G[k]) / s)) : 0;
+  const net = ez(Math.min(1, G.c3net || 0)), b2 = ez(Math.min(1, G.c3boat2 || 0)), bow = ph('c3bow'), call = ph('c3call');
+  // カメラ：イエスさまと 夕日 → あみと さかな → ぜんたい → シモンと イエスさま
+  const z = ez(Math.min(1, (t - t0) / 8));
+  const s0 = [lerp(700, 640, z), lerp(220, 260, z), lerp(440, 540, z)], s1 = [560, 740, 620], s2 = [420, 360, 806], s3 = [470, 300, 640];
+  const lp = (i) => lerp(lerp(lerp(s0[i], s1[i], net), s2[i], b2), s3[i], bow);
+  let cx = lp(0), cy = lp(1), vw = lp(2) + Math.sin(t * .5) * 5;
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(CT.w - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(CT.h - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  // あみが おもく なる ときは ふねが すこし ゆれる
+  const rock = Math.sin(t * 1.3) * 1.5 + (net > 0 && net < 1 ? Math.sin(t * 9) * 2 * (1 - net) : 0);
+  c.drawImage(CATCH_IMG, 0, rock * .3, CT.w, CT.h);
+  const rad = (x, y, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  // あみを おろす まえは さかなの ところを うすく くらく（まだ とれて いない）
+  if (net < 1) rad(560, 880, 300, '4,6,16', .55 * (1 - net));
+  c.globalCompositeOperation = 'lighter';
+  // 夕日と 水に うつる 光の みち
+  const [sx, sy] = CT.sun, pulse = .85 + .15 * Math.sin(t * 1.5);
+  rad(sx, sy, 110 * pulse, '255,200,110', .45);
+  for (let i = 0; i < 30; i++) {
+    const p = CSP[i], y = 280 + p.a * 560, x = sx + (p.c - .5) * (20 + (y - 280) * .12) + Math.sin(t * 1.2 + i) * 4;
+    const a = .5 * Math.max(0, Math.sin(t * 2.2 + p.b * 13)) * (1 - (y - 280) / 700);
+    if (a > 0) { c.fillStyle = `rgba(255,220,150,${a})`; c.fillRect(x - 6, y - .8, 12, 1.6); }
+  }
+  // イエスさまの 光と、さしのべる 手
+  rad(CT.jHead[0], CT.jHead[1], 60 + 50 * call, '255,240,200', (.15 + .4 * call) * pulse);
+  rad(CT.jBody[0], CT.jBody[1], 150 + 200 * call, '255,220,150', .05 + .2 * call);
+  rad(CT.hand[0], CT.hand[1], 34, '255,236,190', (.25 + .2 * Math.sin(t * 2)) * (1 - net * .6) + .3 * call);
+  // さかなが きらっと ひかる
+  CT.fish.forEach(([x, y], i) => {
+    const a = net * .7 * Math.max(0, Math.sin(t * 3 + i * 2.3));
+    if (a > 0) { rad(x, y, 22, '235,245,255', a * .6); c.strokeStyle = `rgba(255,255,255,${a})`; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x + 9, y); c.moveTo(x, y - 9); c.lineTo(x, y + 9); c.stroke(); }
+  });
+  // 水しぶき（さかなが はねる）
+  CT.splash.forEach(([x, y], i) => {
+    for (let j = 0; j < 5; j++) {
+      const k = ((t * .9 + i * .37 + j * .2) % 1), dx = (j - 2) * 9 * k, dy = -Math.sin(k * Math.PI) * (26 + 10 * (j % 2));
+      const a = net * .6 * (1 - k);
+      if (a > 0) { c.fillStyle = `rgba(230,240,255,${a})`; c.beginPath(); c.arc(x + dx, y + dy, 2.2, 0, 7); c.fill(); }
+    }
+    const k = (t * .5 + i * .3) % 1;
+    c.strokeStyle = `rgba(220,235,255,${.35 * net * (1 - k)})`; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y + 6, 14 + k * 40, (14 + k * 40) * .25, 0, 0, 7); c.stroke();
+  });
+  // 光の つぶ（「ついて きなさい」で イエスさまから ひろがる）
+  CSP.forEach((p, i) => {
+    const k = (p.a + t * (.03 + .03 * p.b)) % 1, x = CT.jBody[0] + (p.c - .5) * 300 * (.3 + k), y = CT.jBody[1] + 80 - k * 320;
+    const a = (.1 + .55 * call) * Math.sin(k * Math.PI);
+    if (a > 0) { c.fillStyle = `rgba(255,240,195,${a})`; c.beginPath(); c.arc(x, y, 1.4 + p.b * 1.8, 0, 7); c.fill(); }
+  });
+  c.globalCompositeOperation = 'source-over';
+  c.restore();
+}
 // たいりょう（ルカ 5）
 function drawCatch(c) {
   const t = G.t, n = G.c3net || 0, b2 = G.c3boat2 || 0;
@@ -1228,7 +1298,7 @@ function drawStorm(c) {
   if (k > 0) { c.strokeStyle = `rgba(170,200,255,${.45 * k})`; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 50; i++) { const x = ((i * 37 + t * 150) % (W + 40)) - 20, y = ((i * 53 + t * 400) % (H + 20)) - 10; c.moveTo(x, y); c.lineTo(x - 4, y + 10); } c.stroke(); }
   if (cm > 0) { c.fillStyle = `rgba(255,250,220,${.35 * cm})`; for (let i = 0; i < 6; i++) c.fillRect(190 + Math.sin(t + i) * 3, 112 + i * 4, 12 - i, .8); }
 }
-R.c3art = { drawCatch, drawWine, drawLoaves, drawStorm }; // たしかめ よう
+R.c3art = { drawCatch, drawCatchArt, drawWine, drawLoaves, drawStorm }; // たしかめ よう
 
 /* ---------- BGM（オリジナル曲） ---------- */
 const tracks = {
