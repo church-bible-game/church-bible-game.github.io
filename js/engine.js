@@ -3147,9 +3147,34 @@ function drawTitle() {
   drawPerson(26, 0, 'down', 0, 'jesus');
   ctx.restore();
 }
+/* ブラウザは さいしょに 1かい さわるまで おとを ならせない。
+   はじめて ひらいた ときは「タップして はじめよう」を 出して、さわった しゅんかんに タイトルの きょくを ならす */
+let tapped = false;
+const EVS = ['pointerdown', 'touchend', 'click', 'keydown']; // iPhone でも おとが でる ように いろいろな さわりかたで
+function tapToStart() {
+  if (tapped) return Promise.resolve();
+  try { audio(); } catch (e) {} // ゆるされて いれば この まま ながれる
+  if (muted || (ac && ac.state === 'running')) { tapped = true; return Promise.resolve(); }
+  const el = $('tapStart'); if (el) el.classList.remove('hidden');
+  return new Promise(res => {
+    const go = e => {
+      if (e && e.target && e.target.closest && e.target.closest('#sound')) return; // おとの ボタンは べつ
+      tapped = true; EVS.forEach(t => removeEventListener(t, go, true));
+      if (el) el.classList.add('hidden');
+      audio();
+      // おなじ タップの「クリック」で すぐに 出る メニューを えらんで しまわない ように、すこし まつ
+      const until = performance.now() + 500;
+      const block = ev => { if (performance.now() < until) { ev.stopPropagation(); ev.preventDefault(); } else removeEventListener('click', block, true); };
+      addEventListener('click', block, true);
+      setTimeout(res, 450);
+    };
+    EVS.forEach(t => addEventListener(t, go, true));
+  });
+}
 async function titleScreen() {
   G.scene = 'title'; G.mode = 'none'; G.bgmLock = false; titleBox.classList.remove('hidden'); updateStatus();
   playBgm('title');
+  await tapToStart();
   const hasSave = hasSaveFile();
   const opts = ['はじめから'];
   if (hasSave) opts.push('つづきから');
