@@ -2748,7 +2748,8 @@ async function foeAttack(F1) {
   t.d.hp = Math.max(0, t.d.hp - d); G.shake = F1.big ? .6 : .4; sfx.hurt();
   let extra = '', got = null;
   if (mv && mv.mp) { const m = Math.min(t.d.mp, mv.mp); t.d.mp -= m; if (m) extra = `\nしんこうが ${m} へった！`; }
-  if (mv && mv.st && t.d.hp > 0 && t.d.cond !== mv.st && Math.random() < (mv.p || .6)) {
+  // やさしい では どく・まひに ならない
+  if (mv && mv.st && G.save.diff !== 'gentle' && t.d.hp > 0 && t.d.cond !== mv.st && Math.random() < (mv.p || .6)) {
     t.d.cond = mv.st; got = mv.st;
     extra += mv.st === 'poison' ? `\n${t.name}は どくに おかされた！` : `\n${t.name}は からだが しびれて しまった！`;
   }
@@ -2931,7 +2932,7 @@ async function levelUps() {
 // えらぶ じゅん：やさしい（gentle）／ふつう（easy：まえの「やさしい」と おなじ）／むずかしい（hard）
 const DIFF_KEYS = ['gentle', 'easy', 'hard'];
 const DIFF_DESC = [
-  'じっくり えらんで たたかえる。\nてきの こうげきも HPも\nふつうより ずっと よわい。\nもらえる けいけんちは 2ばい！',
+  'てきが とても\nよわい。\nどく・まひに\nならない。\nけいけんちは\n2ばい！',
   'じっくり えらんで たたかえる。\nてきの こうげきも すこし よわい。',
   `アクティブ せんとう！\nコマンドを ${ATB_SEC}びょう いないに\nえらばないと、てきが\nかってに こうげき して くる。\n\n（おにいさん・おねえさん むけ）`,
 ];
@@ -2941,6 +2942,7 @@ async function chooseDiff(canBack) {
   const i = await choose(opts, { title: canBack ? `いまの むずかしさ：${opts[now]}` : 'むずかしさを えらんでね', cls: 'wide', start: now, desc: k => DIFF_DESC[k] || 'もどる' });
   if (i > 2) return;
   G.save.diff = DIFF_KEYS[i];
+  if (G.save.diff === 'gentle') clearConds(); // やさしい では どく・まひに ならない
   if (canBack) await say(`むずかしさを「${opts[i]}」に したよ。`);
 }
 
