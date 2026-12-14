@@ -911,16 +911,18 @@ async function feedEvent() {
     '人びとは みどりの くさの 上に、\n100人、50人ずつ まとまって すわった。\n（マルコ 6:39-40）',
     'イエスさまは パンを とり、天を 見あげて\n神さまに かんしゃの いのりを された。',
   ]);
-  G.c3bread = 0;
-  await R.bigArt(['jesus', 'andrew'], '5000人の パン');
-  await cut(drawLoaves);
+  G.c3bread = 0; G.c3t0 = G.t; G.c3joy = 0; G.c3call = 0;
+  await cut(drawLoavesArt);
+  G.c3t0 = G.t;
   playBgm('hope');
   await R.animate(1.6, t => { G.c3bread = t * .4; });
   await say('そして パンを さいて、でしたちに わたされた。\nでしたちは それを 人びとに くばった。');
   sfx.light();
-  await R.animate(2.4, t => { G.c3bread = .4 + t * .6; });
+  await R.animate(4, t => { G.c3bread = .4 + t * .6; });
   sfx.fanfare();
+  G.c3joy = G.t;
   await say(['くばっても くばっても、パンと さかなは なくならない！', 'みんなが おなかいっぱい たべた。\n男の 人だけで 5000人も いた。\n（ヨハネ 6:10-11）']);
+  G.c3call = G.t; sfx.light();
   await say(['イエスさま「わたしが いのちの パンです。」', 'イエスさま「わたしの ところに くる 人は\nけっして うえる ことが ありません。」\n（ヨハネ 6:35）']);
   await learnVerse(V.life);
   await endCut();
@@ -1298,8 +1300,68 @@ function drawWine(c) {
     if (wi > 0) for (let k = 0; k < 4; k++) { const p = (t * .8 + k / 4 + i * .1) % 1; c.fillStyle = `rgba(255,240,220,${(1 - p) * wi})`; c.fillRect(x - 6 + k * 4, y - 30 - p * 16, 1.2, 1.2); }
   }
 }
+/* 5000人の パン（ユーザーの 絵 img/scenes/loaves.jpg を そのまま つかって うごかす）
+   G.c3t0：はじまり　G.c3bread：0〜.4 いのって パンを さく・.4〜1 かごが つぎつぎ パンで いっぱいに
+   G.c3joy：みんな おなかいっぱい　G.c3call：「わたしが いのちの パンです」 */
+const LOAF_IMG = new Image(); LOAF_IMG.src = 'img/scenes/loaves.jpg';
+const LF = { w: 806, h: 1080, jHead: [378, 245], bread: [370, 437], jBody: [380, 470], boy: [630, 319], fish: [526, 482], sun: [771, 70],
+  baskets: [[304, 667, 82, 33, 0], [289, 830, 104, 44, .15], [296, 978, 104, 37, .3], [56, 378, 52, 19, .45], [37, 133, 37, 15, .55], [170, 252, 30, 13, .6]] };
+const LSP = Array.from({ length: 40 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawLoavesArt(c) {
+  if (!LOAF_IMG.complete || !LOAF_IMG.naturalWidth) return drawLoaves(c);
+  const t = G.t, t0 = G.c3t0 || t, ez = p => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
+  const br = G.c3bread || 0, pray = ez(Math.min(1, br / .4)), dist = ez(Math.max(0, Math.min(1, (br - .4) / .6)));
+  const joy = G.c3joy ? ez(Math.min(1, (t - G.c3joy) / 2.5)) : 0, life = G.c3call ? ez(Math.min(1, (t - G.c3call) / 2)) : 0;
+  // カメラ：イエスさまと パン → かごが いっぱいに → みんなの よろこび → イエスさま
+  const z = ez(Math.min(1, (t - t0) / 8));
+  const s0 = [380, lerp(330, 360, z), lerp(560, 480, z)], s1 = [330, 760, 640], s2 = [420, 430, 806], s3 = [400, 300, 560];
+  const lp = i => lerp(lerp(lerp(s0[i], s1[i], dist), s2[i], joy), s3[i], life);
+  let cx = lp(0), cy = lp(1), vw = lp(2) + Math.sin(t * .5) * 5;
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(LF.w - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(LF.h - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(LOAF_IMG, 0, 0, LF.w, LF.h);
+  const rad = (x, y, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  // くばる まえは かごが からっぽ（パンの ところを かげで かくす）。じゅんばんに パンで いっぱいに なる
+  const fill = i => ez(Math.max(0, Math.min(1, (dist - .25 - LF.baskets[i][4] * .8) / .27)));
+  LF.baskets.forEach(([x, y, rx, ry], i) => {
+    const a = .9 * (1 - fill(i));
+    if (a <= 0) return;
+    const g = c.createRadialGradient(x, y, 2, x, y, rx);
+    g.addColorStop(0, `rgba(34,22,12,${a})`); g.addColorStop(.75, `rgba(44,30,16,${a * .9})`); g.addColorStop(1, 'rgba(44,30,16,0)');
+    c.fillStyle = g; c.beginPath(); c.ellipse(x, y, rx * 1.05, ry * 1.25, 0, 0, 7); c.fill();
+  });
+  c.globalCompositeOperation = 'lighter';
+  // 夕日と みずうみの きらめき
+  const pulse = .85 + .15 * Math.sin(t * 1.6);
+  rad(LF.sun[0], LF.sun[1], 90 * pulse, '255,210,130', .45);
+  for (let i = 0; i < 18; i++) { const p = LSP[i], x = 620 + p.a * 186, y = 140 + p.b * 55, a = .5 * Math.max(0, Math.sin(t * 2.3 + p.c * 13)); if (a > 0) { c.fillStyle = `rgba(255,230,170,${a})`; c.fillRect(x - 5, y - .7, 10, 1.4); } }
+  // かんしゃの いのり：天からの 光が イエスさまと パンに
+  const beam = c.createLinearGradient(LF.jHead[0], 0, LF.bread[0], LF.bread[1]);
+  beam.addColorStop(0, `rgba(255,236,180,${.18 * pray * (1 - joy * .6)})`); beam.addColorStop(1, 'rgba(255,226,160,0)');
+  c.fillStyle = beam; c.beginPath(); c.moveTo(LF.jHead[0] - 40, 0); c.lineTo(LF.jHead[0] + 40, 0); c.lineTo(LF.bread[0] + 90, LF.bread[1]); c.lineTo(LF.bread[0] - 90, LF.bread[1]); c.fill();
+  rad(LF.jHead[0], LF.jHead[1], 70 + 50 * life, '255,238,195', (.12 + .25 * pray + .35 * life) * pulse);
+  rad(LF.bread[0], LF.bread[1], 50 + 30 * pray, '255,220,150', (.15 + .4 * pray) * pulse);
+  rad(LF.jBody[0], LF.jBody[1], 140 + 200 * life, '255,220,150', .2 * life);
+  rad(LF.fish[0], LF.fish[1], 50, '255,230,180', (.1 + .25 * pray) * pulse);
+  // パンが あらわれる しゅんかんの 光
+  LF.baskets.forEach(([x, y, rx], i) => { const k = fill(i); rad(x, y, rx * 1.5, '255,210,130', .5 * Math.sin(k * Math.PI)); rad(x, y, rx, '255,220,160', .08 * k * pulse); });
+  // 光の つぶ（さいた パンから → かごから → みんなの 上に）
+  LSP.forEach((p, i) => {
+    const k = (p.a + t * (.035 + .03 * p.b)) % 1, bk = LF.baskets[i % 3];
+    const ox = lerp(LF.bread[0], bk[0], dist), oy = lerp(LF.bread[1], bk[1], dist);
+    const x = lerp(ox + (p.c - .5) * 160, p.c * LF.w, joy), y = lerp(oy, 900, joy) - k * lerp(220, 700, joy);
+    const a = (.15 + .4 * pray * (1 - joy) + .3 * joy) * Math.sin(k * Math.PI);
+    if (a > 0) { c.fillStyle = `rgba(255,236,190,${a})`; c.beginPath(); c.arc(x, y, 1.5 + p.b * 1.8, 0, 7); c.fill(); }
+  });
+  c.globalCompositeOperation = 'source-over';
+  c.restore();
+}
 // 5000人の パン（ヨハネ 6）
-const GROUPS = [[30, 78], [70, 70], [176, 70], [214, 80], [40, 100], [100, 98], [150, 100], [205, 104], [20, 124], [90, 122], [160, 124], [226, 128]];
+const GROUPS =[[30, 78], [70, 70], [176, 70], [214, 80], [40, 100], [100, 98], [150, 100], [205, 104], [20, 124], [90, 122], [160, 124], [226, 128]];
 function drawLoaves(c) {
   const t = G.t, b = G.c3bread || 0;
   let g = c.createLinearGradient(0, 0, 0, 60); g.addColorStop(0, '#6a8ad0'); g.addColorStop(1, '#f8d8a0'); c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -1360,7 +1422,7 @@ function drawStorm(c) {
   if (k > 0) { c.strokeStyle = `rgba(170,200,255,${.45 * k})`; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 50; i++) { const x = ((i * 37 + t * 150) % (W + 40)) - 20, y = ((i * 53 + t * 400) % (H + 20)) - 10; c.moveTo(x, y); c.lineTo(x - 4, y + 10); } c.stroke(); }
   if (cm > 0) { c.fillStyle = `rgba(255,250,220,${.35 * cm})`; for (let i = 0; i < 6; i++) c.fillRect(190 + Math.sin(t + i) * 3, 112 + i * 4, 12 - i, .8); }
 }
-R.c3art = { drawCatch, drawCatchArt, drawWine, drawWineArt, drawLoaves, drawStorm }; // たしかめ よう
+R.c3art = { drawCatch, drawCatchArt, drawWine, drawWineArt, drawLoaves, drawLoavesArt, drawStorm }; // たしかめ よう
 
 /* ---------- BGM（オリジナル曲） ---------- */
 const tracks = {
