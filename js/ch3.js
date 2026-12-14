@@ -748,15 +748,17 @@ async function pourJar(i) {
 async function wineEvent() {
   G.bgmLock = true; stopBgm(.8);
   await say(['めしつかい「イエスさま、6つの 水がめを\nふちまで いっぱいに しました。」', 'イエスさま「では、いま くんで、\nせわやくの ところへ もって いきなさい。」\n（ヨハネ 2:8）']);
-  G.c3wine = 0;
-  await R.bigArt('jesus', 'カナの こんれい\n水が ぶどう酒に');
-  await cut(drawWine);
+  G.c3wine = 0; G.c3t0 = G.t; G.c3joy = 0;
+  await cut(drawWineArt);
+  G.c3t0 = G.t;
   playBgm('night');
   await say('めしつかいが 水がめから くみだすと……。');
   sfx.light();
   await R.animate(3, t => { G.c3wine = t; });
   sfx.fanfare();
-  await say(['水が、かおりの よい ぶどう酒に かわって いた！', 'せわやく「これは……！」', 'せわやく「だれでも はじめに よい ぶどう酒を だすのに、\nあなたは よい ぶどう酒を いままで とって おいたのですね！」\n（ヨハネ 2:10）']);
+  await say(['水が、かおりの よい ぶどう酒に かわって いた！', 'せわやく「これは……！」']);
+  G.c3joy = G.t;
+  await say(['せわやく「だれでも はじめに よい ぶどう酒を だすのに、\nあなたは よい ぶどう酒を いままで とって おいたのですね！」\n（ヨハネ 2:10）']);
   await say(['イエスさまは この さいしょの しるしを、\nガリラヤの カナで おこなわれた。', 'こうして イエスさまは ごじぶんの えいこうを あらわされ、\nでしたちは イエスさまを しんじた。\n（ヨハネ 2:11）']);
   await endCut();
   G.c3wine = 0;
@@ -1210,6 +1212,66 @@ function drawCatch(c) {
   hull(c, 120, by, 96, ang);
   c.fillStyle = 'rgba(30,80,130,.35)'; c.fillRect(0, by + 15, W, H);
 }
+/* カナの こんれい（ユーザーの 絵 img/scenes/cana.jpg を そのまま つかって うごかす）
+   G.c3t0：はじまり　G.c3wine：水が ぶどう酒に かわる（0〜1。まえは 水がめが 水の いろ）　G.c3joy：みんなが おどろき よろこぶ */
+const CANA_IMG = new Image(); CANA_IMG.src = 'img/scenes/cana.jpg';
+const CN = { w: 806, h: 1080, jHead: [215, 174], jHand: [200, 311], jBody: [200, 445], ladle: [396, 682],
+  stream: [[398, 700], [402, 735], [406, 765], [412, 782]],
+  jars: [[422, 771, 111, 26, 0], [204, 730, 70, 14, .25], [511, 685, 55, 10, .35], [719, 774, 72, 16, .45], [741, 911, 78, 22, .6], [40, 689, 42, 10, .7]],
+  candles: [[708, 104], [734, 96], [760, 89], [785, 100], [804, 93], [70, 130]], arch: [422, 110] };
+const WSP = Array.from({ length: 36 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawWineArt(c) {
+  if (!CANA_IMG.complete || !CANA_IMG.naturalWidth) return drawWine(c);
+  const t = G.t, t0 = G.c3t0 || t, ez = p => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
+  const wine = Math.min(1, G.c3wine || 0), wz = ez(Math.min(1, wine * 1.6)), joy = G.c3joy ? ez(Math.min(1, (t - G.c3joy) / 2.5)) : 0;
+  // カメラ：イエスさまと 水がめ → ひしゃくと 水がめ → みんなの よろこび
+  const z = ez(Math.min(1, (t - t0) / 8));
+  const s0 = [lerp(250, 330, z), lerp(290, 520, z), lerp(560, 700, z)], s1 = [420, 690, 500], s2 = [430, 380, 806];
+  const lp = i => lerp(lerp(s0[i], s1[i], wz), s2[i], joy);
+  let cx = lp(0), cy = lp(1), vw = lp(2) + Math.sin(t * .5) * 5;
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(CN.w - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(CN.h - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(CANA_IMG, 0, 0, CN.w, CN.h);
+  const rad = (x, y, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  // かわる まえは 水がめの 中も ながれも 水の いろ（ひしゃくの ものから じゅんに ぶどう酒に）
+  CN.jars.forEach(([x, y, rx, ry, d], i) => {
+    const k = ez(Math.max(0, Math.min(1, (wine - d * .55) / .45))), a = .82 * (1 - k);
+    if (a <= 0) return;
+    c.fillStyle = `rgba(118,150,170,${a})`; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill();
+    c.strokeStyle = `rgba(225,240,250,${a * .7})`; c.lineWidth = 1.6;
+    for (let j = 0; j < 2; j++) { const q = (t * .4 + j * .5 + i * .2) % 1; c.beginPath(); c.ellipse(x + Math.sin(t + i) * 3, y, rx * (.25 + .6 * q), ry * (.25 + .6 * q), 0, 0, 7); c.globalAlpha = 1 - q; c.stroke(); c.globalAlpha = 1; }
+  });
+  { const k = ez(Math.min(1, wine / .45)), a = .78 * (1 - k);
+    if (a > 0) { c.fillStyle = `rgba(118,150,170,${a * .9})`; c.beginPath(); c.ellipse(CN.ladle[0], CN.ladle[1] - 6, 24, 18, -.3, 0, 7); c.fill(); }
+    if (a > 0) { c.strokeStyle = `rgba(150,185,205,${a})`; c.lineWidth = 15; c.lineCap = 'round'; c.beginPath(); CN.stream.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); } }
+  c.globalCompositeOperation = 'lighter';
+  // ろうそくの ほのおと、まどの 光が ゆらめく
+  CN.candles.forEach(([x, y], i) => rad(x, y, 16 + 4 * Math.sin(t * 7 + i * 2), '255,190,90', .4 + .2 * Math.sin(t * 9 + i)));
+  rad(CN.arch[0], CN.arch[1], 120, '255,235,190', .12 + .05 * Math.sin(t * .8));
+  // イエスさまの 光と、しゅくふくの 手
+  const pulse = .85 + .15 * Math.sin(t * 2);
+  rad(CN.jHead[0], CN.jHead[1], 70 + 40 * wz, '255,236,190', (.15 + .3 * wz) * pulse);
+  rad(CN.jHand[0], CN.jHand[1], 40 + 30 * wz, '255,230,170', (.2 + .35 * wz) * pulse);
+  // ぶどう酒に かわる しゅんかん：ひしゃくから 赤い 光が ひろがる
+  rad(CN.ladle[0] + 15, CN.ladle[1] + 90, 70 + 140 * wz, '255,90,60', .4 * wz * (1 - joy * .4) * pulse);
+  CN.jars.forEach(([x, y, rx, ry, d]) => { const k = Math.max(0, Math.min(1, (wine - d * .55) / .45)); rad(x, y, rx * 1.1, '255,110,70', .28 * Math.sin(k * Math.PI)); });
+  // ぶどう酒の 水めんが きらめく
+  CN.jars.forEach(([x, y, rx, ry], i) => { for (let j = 0; j < 3; j++) { const a = .5 * wz * Math.max(0, Math.sin(t * 2.6 + i * 1.9 + j * 2.4)); if (a > 0) { c.fillStyle = `rgba(255,200,170,${a})`; c.fillRect(x + (j - 1) * rx * .45 - 6, y + (j % 2 ? -1 : 1) * ry * .3, 12, 1.6); } } });
+  // 光の つぶ（かわる ときに 水がめから のぼる。よろこびで まわり いっぱいに）
+  WSP.forEach((p, i) => {
+    const k = (p.a + t * (.04 + .03 * p.b)) % 1;
+    const [jx, jy] = CN.jars[i % 3];
+    const x = lerp(jx + (p.c - .5) * 160, p.c * CN.w, joy), y = lerp(jy, 700, joy) - k * lerp(240, 560, joy);
+    const a = (.6 * Math.sin(wine * Math.PI) + .35 * joy + .08) * Math.sin(k * Math.PI);
+    if (a > 0) { c.fillStyle = `rgba(255,232,190,${a})`; c.beginPath(); c.arc(x, y, 1.5 + p.b * 1.8, 0, 7); c.fill(); }
+  });
+  c.globalCompositeOperation = 'source-over';
+  c.restore();
+}
 // 水を ぶどう酒に（ヨハネ 2）
 function drawWine(c) {
   const t = G.t, w = G.c3wine || 0;
@@ -1298,7 +1360,7 @@ function drawStorm(c) {
   if (k > 0) { c.strokeStyle = `rgba(170,200,255,${.45 * k})`; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 50; i++) { const x = ((i * 37 + t * 150) % (W + 40)) - 20, y = ((i * 53 + t * 400) % (H + 20)) - 10; c.moveTo(x, y); c.lineTo(x - 4, y + 10); } c.stroke(); }
   if (cm > 0) { c.fillStyle = `rgba(255,250,220,${.35 * cm})`; for (let i = 0; i < 6; i++) c.fillRect(190 + Math.sin(t + i) * 3, 112 + i * 4, 12 - i, .8); }
 }
-R.c3art = { drawCatch, drawCatchArt, drawWine, drawLoaves, drawStorm }; // たしかめ よう
+R.c3art = { drawCatch, drawCatchArt, drawWine, drawWineArt, drawLoaves, drawStorm }; // たしかめ よう
 
 /* ---------- BGM（オリジナル曲） ---------- */
 const tracks = {
