@@ -3134,6 +3134,7 @@ chapEl.addEventListener('click', () => { audio(); pressOk(); });
 
 /* ========== タイトル ========== */
 const stars = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H * .7, p: Math.random() * 7, s: Math.random() < .2 ? 2 : 1 }));
+const titleArtEl = $('titleArt');
 function drawTitle() {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#05051a'); g.addColorStop(1, '#2a1d46'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -3277,6 +3278,7 @@ function frame(now) {
 
   ctx.save();
   if (G.shake > 0) ctx.translate(Math.round((Math.random() - .5) * 6), Math.round((Math.random() - .5) * 6));
+  if (titleArtEl) titleArtEl.classList.toggle('hidden', G.scene !== 'title'); // タイトルの うしろの え
   if (G.scene === 'title') drawTitle();
   else if (G.scene === 'map' && MAP) drawMap();
   else if (G.scene === 'cut' && G.cutDraw) G.cutDraw(ctx);
