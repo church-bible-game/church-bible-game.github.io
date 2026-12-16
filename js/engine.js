@@ -3383,6 +3383,7 @@ async function shooter(key, opt = {}) {
 
   const update = dt => {
     S.t += dt; S.scroll += dt * 30;
+    if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 1.8); // ひかりは すぐに きえる
     S.parts = S.parts.filter(p => (p.t -= dt) > 0); S.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; });
     if (S.lineT > 0) S.lineT -= dt;
     if (S.bombFx > 0) S.bombFx -= dt * 1.5;
@@ -3568,7 +3569,7 @@ async function shooter(key, opt = {}) {
   }
   await fadeOut(.3);
   if (bossImg) bossImg.remove();
-  G.shoot = null; SHOOT_DRAG = null;
+  G.shoot = null; SHOOT_DRAG = null; G.flash = 0;
   G.scene = prevScene === 'shoot' ? 'map' : prevScene; G.steps = 0; G.bgmLock = false; writeSave(); updateStatus();
   await fadeIn(.3);
   return result;
