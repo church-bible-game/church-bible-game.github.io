@@ -3342,7 +3342,8 @@ function shootPointer(e) {
 async function shooter(key, opt = {}) {
   const s = G.save, D = ENEMIES[key];
   const diff = s.diff || 'easy';
-  const K = { gentle: { hearts: 6, spd: .65, hp: 70, rate: 1.35 }, easy: { hearts: 5, spd: .85, hp: 95, rate: 1 }, hard: { hearts: 3, spd: 1.1, hp: 120, rate: .8 } }[diff] || { hearts: 5, spd: .85, hp: 95, rate: 1 };
+  // ライフは どの むずかしさでも 5。やさしい・ふつうは たまを おそく・すくなく、ボスの HPを ひくく、いのりを おおく する
+  const K = { gentle: { hearts: 5, spd: .5, hp: 50, rate: 1.75, bombs: 4, inv: 2.4, hitR: 1.2, ring: false, gap: 2, drop: .3 }, easy: { hearts: 5, spd: .68, hp: 72, rate: 1.3, bombs: 3, inv: 2, hitR: 1.8, ring: true, gap: 1, drop: .2 }, hard: { hearts: 5, spd: 1.1, hp: 120, rate: .8, bombs: 2, inv: 1.6, hitR: 2.5, ring: true, gap: 1, drop: .12 } }[diff] || { hearts: 5, spd: .68, hp: 72, rate: 1.3, bombs: 3, inv: 2, hitR: 1.8, ring: true, gap: 1, drop: .2 };
   const needLambs = opt.lambs || 3;
   const prevScene = G.scene;
   const bossImg = D.img ? Object.assign(new Image(), { className: 'foeimg shootimg', alt: '', src: `img/bosses/${D.img}.jpg` }) : null;
@@ -3353,7 +3354,7 @@ async function shooter(key, opt = {}) {
   await fadeOut(.2);
 
   const make = () => ({
-    hx: W / 2, hy: H - 24, hearts: K.hearts, inv: 0, fireCd: 0, power: 0, bombs: 2, bombFx: 0, saved: 0,
+    hx: W / 2, hy: H - 24, hearts: K.hearts, inv: 0, fireCd: 0, power: 0, bombs: K.bombs, bombFx: 0, saved: 0,
     shots: [], eb: [], foes: [], lambs: [], items: [], parts: [], trail: [], scroll: 0,
     spawnCd: 1.2, lambCd: 2.5, t: 0, state: 'wait', count: 3, goal: null,
     boss: { on: false, x: W / 2, y: -40, hp: K.hp, max: K.hp, t: 0, pat: 0, patCd: 2, hit: 0, fade: 0, rage: false },
@@ -3365,7 +3366,7 @@ async function shooter(key, opt = {}) {
   const ebullet = (x, y, ang, v, r = 2.6, col = '#9af0e0') => S.eb.push({ x, y, vx: Math.cos(ang) * v * K.spd, vy: Math.sin(ang) * v * K.spd, r, col });
   const hurt = () => {
     if (S.inv > 0 || S.state !== 'play') return;
-    S.hearts--; S.inv = 1.6; G.shake = .4; sfx.hurt(); burst(S.hx, S.hy, '#ff8080');
+    S.hearts--; S.inv = K.inv; G.shake = .4; sfx.hurt(); burst(S.hx, S.hy, '#ff8080');
     if (S.hearts <= 0) { S.state = 'lose'; S.endT = 1.4; sfx.sad(); }
   };
   const bomb = () => {
@@ -3454,23 +3455,23 @@ async function shooter(key, opt = {}) {
       if (!b.rage && b.hp < b.max / 2) { b.rage = true; G.shake = .8; sfx.roar(); shootLine(`${D.name}が おこりだした！`); }
       b.patCd -= dt;
       if (b.patCd <= 0 && b.y > 20) {
-        const pats = b.rage ? 4 : 3, p = b.pat++ % pats;
+        const pats = b.rage && K.ring ? 4 : 3, p = b.pat++ % pats;
         b.patCd = (b.rage ? 1.7 : 2.3) * K.rate;
         const ang = Math.atan2(S.hy - b.y, S.hx - b.x);
         if (p === 0) for (let i = -1; i <= 1; i++) ebullet(b.x, b.y + 14, ang + i * .2, 70); // ねらいうち
         if (p === 1) for (let i = 0; i < 7; i++) ebullet(b.x, b.y + 14, Math.PI / 2 + (i - 3) * .28, 55, 3, '#a0f0e0'); // おうぎ
-        if (p === 2) { const gap = 1 + rand(6); for (let i = 0; i < 9; i++) if (Math.abs(i - gap) > 1) S.eb.push({ x: 14 + i * 26.5, y: 50, vx: 0, vy: 42 * K.spd, r: 4, col: '#6ad0ff', wave: true }); } // つめたい なみ（すきまを くぐる）
+        if (p === 2) { const gap = 1 + rand(6); for (let i = 0; i < 9; i++) if (Math.abs(i - gap) > K.gap) S.eb.push({ x: 14 + i * 26.5, y: 50, vx: 0, vy: 42 * K.spd, r: 4, col: '#6ad0ff', wave: true }); } // つめたい なみ（すきまを くぐる）
         if (p === 3) for (let i = 0; i < 12; i++) ebullet(b.x, b.y, i / 12 * Math.PI * 2 + b.t, 48, 2.6, '#c0a0ff'); // わっか
       }
       if (near({ x: b.x, y: b.y }, { x: S.hx, y: S.hy }, 22)) hurt();
     }
     // あたりはんてい
     S.shots.forEach(sh => {
-      for (const f of S.foes) if (f.hp > 0 && near(sh, f, 8)) { f.hp -= sh.d; sh.gone = true; if (f.hp <= 0) { burst(f.x, f.y, '#c0e0d8'); sfx.hit(); if (Math.random() < .12 && S.power <= 0 && !S.items.length) S.items.push({ x: f.x, y: f.y }); } break; }
+      for (const f of S.foes) if (f.hp > 0 && near(sh, f, 8)) { f.hp -= sh.d; sh.gone = true; if (f.hp <= 0) { burst(f.x, f.y, '#c0e0d8'); sfx.hit(); if (Math.random() < K.drop && S.power <= 0 && !S.items.length) S.items.push({ x: f.x, y: f.y }); } break; }
       if (!sh.gone && b.on && b.fade > .5 && Math.abs(sh.x - b.x) < 26 && Math.abs(sh.y - b.y) < 30) { sh.gone = true; b.hp -= sh.d; b.hit = .12; if (Math.random() < .3) burst(sh.x, sh.y, '#fff6c0', 2); }
     });
     S.foes = S.foes.filter(f => f.hp > 0 && f.y < H + 12);
-    S.eb.forEach(e => { e.x += e.vx * dt; e.y += e.vy * dt; if (near(e, { x: S.hx, y: S.hy }, e.r + 2.5)) { e.gone = true; hurt(); } });
+    S.eb.forEach(e => { e.x += e.vx * dt; e.y += e.vy * dt; if (near(e, { x: S.hx, y: S.hy }, e.r + K.hitR)) { e.gone = true; hurt(); } });
     S.eb = S.eb.filter(e => !e.gone && e.y < H + 8 && e.y > -10 && e.x > -10 && e.x < W + 10);
     if (b.on && b.hp <= 0 && S.state === 'play') { b.hp = 0; S.state = 'win'; S.endT = 2.2; S.eb = []; S.foes = []; sfx.win(); G.flash = .8; }
   };
