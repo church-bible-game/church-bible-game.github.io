@@ -1272,52 +1272,171 @@ async function josephEgypt() {
   await say(['まつりが おわって かえる とちゅう、ヨセフと マリアは 気が ついた。', 'マリア「イエスが いない！」', 'ヨセフ「なかまの 中に いると 思って いたのに……！」\n（ルカ 2:43-45）', 'ページくん「たいへんだ！ エルサレムへ もどって さがそう！」']);
   G.bgmLock = false;
   G.fade = 1;
-  R.setMap('temple', 9, 14, 'up');
+  R.setMap('temple', 14, 33, 'up');
   G.scene = 'map';
   await fadeIn(1);
-  await say(['ここは エルサレムの 神殿。', 'マリア「3日も さがして いるのに……」', 'ページくん「神殿の おくの ほうも さがして みよう！」']);
+  await say(['ここは エルサレムの 神殿。', 'マリア「3日も さがして いるのに……」', 'ページくん「神殿は とても ひろいね。\n入り口の にわ、女の にわ、そして いちばん おく……。」', 'ページくん「いろんな 人に きいて、おくへ すすもう！」']);
 }
 
-/* ---------- エルサレムの 神殿 ---------- */
+/* ---------- エルサレムの 神殿（入り口の にわ → 女の にわ → 先生たちの ところ） ----------
+   じゅんばんに 3つの できごとを クリアすると おくへ すすめる。
+   ① 入り口の にわ：にげた はとを 3わ つかまえる → まずしい 家族が はとを ささげられる（ルカ 2:24・レビ記 12:8）→ 門が ひらく
+   ② 女の にわ：日が くれて くらい。ともしびを 4つ ともす（詩篇 119:105）→ おばあさんが アンナさんの はなしを する（ルカ 2:36-38）
+   ③ ニカノルの門：レビびとの 聖書の しつもんに 3つ こたえる → 先生たちの まん中の イエスさまに あえる（ルカ 2:46-47） */
+const DOVES = [[8, 31], [26, 27], [3, 23]];
+const LAMPS = [[3, 11], [26, 11], [3, 18], [26, 18]];
+const doveN = f => DOVES.filter((_, i) => f['c1_dove' + i]).length;
+const lampN = f => LAMPS.filter((_, i) => f['c1_lamp' + i]).length;
+Object.assign(R.ANIMALS, {
+  lampOff: { rows: ['.........', '.........', '....s....', '..kYYYk..', '..kYYYk..', '...kyk...', '....y....', '....y....', '....y....', '...kyk...', '..kyyyk..', '.kyyyyyk.', '.kkkkkkk.'], pal: { y: '#c8a040', Y: '#6a5020', s: '#8a8a90' } },
+  lampOn:  { rows: ['....o....', '...oro...', '...ror...', '..kyyyk..', '..kYYYk..', '...kyk...', '....y....', '....y....', '....y....', '...kyk...', '..kyyyk..', '.kyyyyyk.', '.kkkkkkk.'], pal: { y: '#f0c840', Y: '#a87a18', o: '#ffd24a', r: '#ff7a1a' } },
+});
+R.GLOWY.add('lampOn');
+const C_ROW = 'WccccccccccccccccccccccccccccW', C_PIL = 'WcGccGccGccGccccccGccGccGccGcW';
+const M_ROW = 'WmmmmmmmmmmmmmmmmmmmmmmmmmmmmW', M_PIL = 'WmGmmmGmmmmmmmmmmmmmmmmGmmmGmW';
 maps.temple = {
   name: 'エルサレムの 神殿', bgm: 'temple', fill: 'W', houseBase: 'c',
+  dark: f => (f.c1_tDoves && !f.c1_tLamps ? .5 : 0),
   src: [
-    'WWWWWWWWWWWWWWWWWWWW',
-    'WmmmmmmmmmmmmmmmmmmW',
-    'WmGmmGmmmmmmmmGmmGmW',
-    'WmmmmmmmmmmmmmmmmmmW',
-    'WmmmmmmmmmmmmmmmmmmW',
-    'WmGmmGmmmmmmmmGmmGmW',
-    'WmmmmmmmmmmmmmmmmmmW',
-    'WWWWWWWWmmmmWWWWWWWW',
-    'WccccccccmmccccccccW',
-    'WccGccccccccccccGccW',
-    'WccccccccccccccccccW',
-    'WccccXXccccccXXccccW',
-    'WccccccccccccccccccW',
-    'WccGccccccccccccGccW',
-    'WccccccccccccccccccW',
-    'WWWWWWWWWccWWWWWWWWW',
+    'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW', // 0
+    M_ROW, M_PIL, M_ROW, M_ROW, M_PIL, M_ROW, M_ROW, M_PIL, //  1〜8　先生たちの ところ
+    'WWWWWWWWWWWWWWmWWWWWWWWWWWWWWW', // 9　ニカノルの門
+    M_ROW, M_ROW, M_ROW, 'WmmmXXXmmmmmmmmmmmmmmmmXXXmmmW', M_ROW, M_ROW, M_ROW, M_ROW, M_ROW, M_ROW, // 10〜19　女の にわ
+    'WWWWWWWWWWWWWWcWWWWWWWWWWWWWWW', // 20　うつくしの門
+    C_ROW, C_PIL, C_ROW, C_ROW, 'WccXXXccccccccccccccccccXXXccW', C_ROW, C_ROW, C_ROW, C_PIL, C_ROW, C_ROW, C_ROW, C_ROW, // 21〜33　入り口の にわ
+    'WWWWWWWWWWWWWWccWWWWWWWWWWWWWW', // 34
   ],
-  tileLooks,
+  tileLooks: Object.assign({}, tileLooks, { X: 'ささげものを いれる はこや、しょうにんの だいだ。' }),
   warps: [
-    { x: 9, y: 15, to: 'nazareth', tx: 14, ty: 24, dir: 'up', when: f => f.c1_clear, deny: () => say('マリア「イエスを 見つけるまで かえれないわ！」') },
-    { x: 10, y: 15, to: 'nazareth', tx: 15, ty: 24, dir: 'up', when: f => f.c1_clear, deny: () => say('マリア「イエスを 見つけるまで かえれないわ！」') },
+    { x: 14, y: 34, to: 'nazareth', tx: 14, ty: 24, dir: 'up', when: f => f.c1_clear, deny: () => say('マリア「イエスを 見つけるまで かえれないわ！」') },
+    { x: 15, y: 34, to: 'nazareth', tx: 15, ty: 24, dir: 'up', when: f => f.c1_clear, deny: () => say('マリア「イエスを 見つけるまで かえれないわ！」') },
   ],
   npcs: [
-    { id: 'maryT', x: 8, y: 13, pal: 'mary', when: f => !f.c1_found, talk: () => say(['マリア「イエス……どこに いるの……」']) },
-    { id: 'josephT', x: 11, y: 13, pal: 'joseph', when: f => !f.c1_found, talk: () => say('ヨセフ「神殿の 中は ひろい。手分けして さがそう。」') },
-    { id: 'jesus12', x: 9, y: 3, pal: 'jesusKid', when: f => !f.c1_clear, talk: foundJesus },
-    people('teach1', 8, 2, 'teacher', ['先生「この 子は なんと かしこいのだ。\nわたしたちの しつもんに みごとに こたえる。」\n（ルカ 2:47）'], { dir: 'down' }),
-    people('teach2', 10, 2, 'teacher', ['先生「12さいで これほど 神さまの ことを わかって いるとは……。」'], { dir: 'down' }),
-    people('teach3', 7, 4, 'teacher', ['先生「きいた ことも ない ような おはなしを する 子じゃ。」'], { dir: 'right' }),
-    people('teach4', 11, 4, 'teacher', ['先生「この 子は いったい だれの 子だろう？」'], { dir: 'left' }),
-    { id: 'doves', x: 5, y: 10, pal: 'merchant', still: true, talk: () => shop(['bread', 'fish', 'fig', 'bookmark'], { greet: 'しょうにん「ささげものの はとも あるよ。\nたびの どうぐも どうぞ。」' }) },
-    people('anna', 14, 10, 'woman2', ['おばあさん「わたしは 神殿で いのる ことを\nなによりの よろこびに して いるのよ。」', 'おばあさん「むかし アンナと いう おばあさんが、\n赤ちゃんの イエスさまを 見て 神さまに かんしゃ したそうよ。」\n（ルカ 2:36-38）']),
-    people('simeonFriend', 15, 12, 'old', ['おじいさん「むかし シメオンと いう 人が、赤ちゃんを だいて\n『わたしの 目は あなたの すくいを 見ました』と\n言ったそうじゃ。」\n（ルカ 2:30）']),
-    people('pilgrim', 4, 13, 'crowd', ['「すぎこしの まつりは、むかし 神さまが\nイスラエルを エジプトから すくい出した ことを おぼえる まつりだよ。」'], { wander: 1 }),
+    /* ---- 入り口の にわ ---- */
+    { id: 'maryT', x: 13, y: 32, pal: 'mary', when: f => !f.c1_found, talk: () => say(F().c1_tDoves ? ['マリア「おくの にわへ 入れるのね。\nイエス……どうか ぶじで いて。」'] : ['マリア「イエス……どこに いるの……」']) },
+    { id: 'josephT', x: 16, y: 32, pal: 'joseph', when: f => !f.c1_found, talk: () => say('ヨセフ「神殿の 中は ひろい。手分けして さがそう。」') },
+    { id: 'poorDad', x: 20, y: 28, pal: 'trav', dir: 'left', talk: poorFamily },
+    people('poorMom', 21, 28, 'woman', f => f.c1_tDoves ? ['おかあさん「この 子も、神さまに まもられて\n大きく なりますように。」'] : ['おかあさん「この 赤ちゃんが ぶじに うまれた おれいに、\n神さまに ささげものを しに きたの。」'], { dir: 'left' }),
+    { id: 'doveSeller', x: 4, y: 24, pal: 'merchant', still: true, talk: doveSeller },
+    { id: 'changer', x: 25, y: 24, pal: 'merchant', still: true, talk: () => shop(['bread', 'fish', 'fig', 'bookmark'], { greet: 'りょうがえやの しょうにん「とおくから きた 人の お金を\nとりかえて いるんだ。たびの どうぐも どうぞ。」' }) },
+    ...DOVES.map(([x, y], i) => ({ id: 'dove' + i, x, y, pal: 'dove', wander: 2, when: f => !f['c1_dove' + i], talk: () => catchDove(i) })),
+    { id: 'gate1', x: 14, y: 20, pal: 'guard', dir: 'down', when: f => !f.c1_tDoves, talk: () => say(['もんばん「この 先は『女の にわ』。いのる ための ばしょだ。」', 'もんばん「まつりで こんで いるから、ようじの ない 人は\n通せないよ。」', 'もんばん「男の子を さがして いる？ ……この にわで\n見かけた 人が いないか、きいて ごらん。」']) },
+    people('gate1b', 13, 21, 'guard', ['もんばん「さがして いる 子が 見つかると いいね。」'], { dir: 'right', when: f => f.c1_tDoves }),
+    people('pilgrim', 7, 28, 'crowd', ['じゅんれいの 人「すぎこしの まつりは、むかし 神さまが\nイスラエルを エジプトから すくい出した ことを\nおぼえる まつりだよ。」\n（出エジプト記 12:17）'], { wander: 1 }),
+    people('simeonFriend', 22, 31, 'old', ['おじいさん「むかし シメオンと いう 人が、赤ちゃんを だいて\n『わたしの 目は あなたの すくいを 見ました』と\n言ったそうじゃ。」\n（ルカ 2:30）']),
+    people('templeKid', 10, 26, 'kid', ['こども「すくいぬしは ベツレヘムで うまれるって、\nミカと いう よげんしゃが 言ったんだって！」\n（ミカ書 5:2）'], { wander: 1 }),
+    /* ---- 女の にわ ---- */
+    { id: 'prayGran', x: 14, y: 15, pal: 'woman2', dir: 'down', talk: prayGran },
+    ...LAMPS.map(([x, y], i) => ({ id: 'lampOff' + i, x, y, pal: 'lampOff', still: true, when: f => !f['c1_lamp' + i], talk: () => lightLamp(i) })),
+    ...LAMPS.map(([x, y], i) => ({ id: 'lampOn' + i, x, y, pal: 'lampOn', still: true, when: f => f['c1_lamp' + i], talk: () => say('ともしびが あかあかと もえて いる。') })),
+    people('prayWoman', 8, 16, 'woman', ['女の 人「ここは『女の にわ』。女の 人も 男の 人も、\nここまで 入って いのれるのよ。」', '女の 人「あの はこには、みんなが 神さまへの\nささげものを いれるの。」']),
+    people('prayMan', 21, 14, 'crowd2', ['おじさん「すぎこしの まつりの あいだ、\nこの にわは いのる 人で いっぱいさ。」'], { wander: 1 }),
+    { id: 'gate2', x: 14, y: 9, pal: 'priest', dir: 'down', when: f => !f.c1_tQuiz, talk: leviteTalk },
+    people('gate2b', 13, 10, 'priest', ['レビびと「あの 男の子と、ぜひ はなして ごらん。」'], { dir: 'right', when: f => f.c1_tQuiz }),
+    /* ---- 先生たちの ところ ---- */
+    { id: 'jesus12', x: 14, y: 3, pal: 'jesusKid', when: f => !f.c1_clear, talk: foundJesus },
+    people('teach1', 13, 2, 'teacher', ['先生「この 子は なんと かしこいのだ。\nわたしたちの しつもんに みごとに こたえる。」\n（ルカ 2:47）'], { dir: 'down' }),
+    people('teach2', 15, 2, 'teacher', ['先生「12さいで これほど 神さまの ことを わかって いるとは……。」'], { dir: 'down' }),
+    people('teach3', 12, 4, 'teacher', ['先生「きいた ことも ない ような おはなしを する 子じゃ。」'], { dir: 'right' }),
+    people('teach4', 16, 4, 'teacher', ['先生「この 子は いったい だれの 子だろう？」'], { dir: 'left' }),
+    people('singer', 22, 6, 'priest', ['うたう レビびと「『主の 家に 行こう』と 言われた とき、\nわたしは よろこんだ。」\n（詩篇 122:1）'], { wander: 1 }),
   ],
 };
+async function poorFamily() {
+  const f = F();
+  if (f.c1_tDoves) return say(['おとうさん「ささげものが できたよ。\nほんとうに ありがとう。」', 'おとうさん「あの 男の子にも、あえると いいね。」']);
+  if (f.c1_tDovesQ) return say(`おとうさん「はとは 3わ にげたらしい。\nにわの どこかに いるはずだよ。」（${doveN(f)}/3）`);
+  set('c1_tDovesQ');
+  return say([
+    'おとうさん「こまったなあ……。」',
+    'おとうさん「赤ちゃんが うまれた おれいに、神さまに\nささげものを しに きたんだ。」',
+    'おとうさん「ひつじを ささげる お金は ないから、\nはとを 2わ ささげる つもりだったんだ。」\n（レビ記 12:8）',
+    'おとうさん「ところが、はとやさんの かごが こわれて、\nはとが にげて しまったんだって……。」',
+    'ページくん「にげた はとを つかまえて、\nはとやさんに かえして あげよう！」',
+  ]);
+}
+async function doveSeller() {
+  const f = F();
+  if (f.c1_tDoves) return shop(['bread', 'fish', 'fig', 'bookmark'], { greet: 'はとやさん「ささげものの はとも あるよ。\nたびの どうぐも どうぞ。」' });
+  if (doveN(f) >= DOVES.length) return dovesDone();
+  set('c1_tDovesQ');
+  return say(['はとやさん「たいへんだ！ かごが こわれて、\nはとが 3わ にげちゃったんだ！」', `はとやさん「にわの どこかに いるはずなんだけど……\nつかまえて きて くれないか？」（${doveN(f)}/3）`]);
+}
+async function catchDove(i) {
+  if (!F().c1_tDovesQ) return say('はとが いる。……だれかの かごから にげて きたのかな？');
+  set('c1_dove' + i); sfx.item();
+  const n = doveN(F());
+  await say([`{name}は はとを そっと つかまえた！（${n}/3）`].concat(n >= DOVES.length ? ['ページくん「3わ ぜんぶ つかまえた！\nはとやさんに かえしに いこう！」'] : []));
+}
+async function dovesDone() {
+  await say(['はとやさん「わあ、3わとも つかまえて くれたのか！\nありがとう！」', 'はとやさん「あの まずしい 家族の はなしは きいたよ。\nおれいに、あの 人たちに はとを 2わ ただで あげよう。」']);
+  await fadeOut(.4); set('c1_tDoves'); sfx.good(); await fadeIn(.4);
+  await say([
+    'おとうさん「ありがとう！ これで 神さまに\nかんしゃの ささげものが できる！」',
+    'ページくん「マリアさんと ヨセフさんも、赤ちゃんの イエスさまを\nつれて きた とき、はとを 2わ ささげたんだよ。」\n（ルカ 2:22-24）',
+    'おとうさん「そういえば……12さいくらいの 男の子が、\nおくの にわへ 入って いったよ。」',
+    'おとうさん「目を かがやかせて、まるで じぶんの 家に\nかえって きた みたいだった。」',
+    'もんばん「さがして いる 子か。よし、とおって いいぞ。」',
+    '……いつのまにか、日が かたむいて きた。',
+    'ページくん「くらく なって きたね。おくの にわへ いそごう！」',
+  ]);
+}
+async function prayGran() {
+  const f = F();
+  if (f.c1_tLamps) return say(['おばあさん「『あなたの みことばは わたしの 足の ともしび、\nわたしの みちの ひかりです。』」\n（詩篇 119:105）', 'おばあさん「あの 子に、はやく あえると いいわね。」']);
+  if (lampN(f) >= LAMPS.length) return lampsDone();
+  if (f.c1_tLampQ) return say(`おばあさん「ともしびは 4つ あるの。\nにわの すみっこを 見て ごらん。」（${lampN(f)}/4）`);
+  if (!f.c1_tDoves) return say('おばあさん「…………。」\n（しずかに いのって いる）');
+  set('c1_tLampQ');
+  return say([
+    'おばあさんが しずかに いのって いる。',
+    'おばあさん「わたしは まいにち、ここで いのって いるの。」',
+    'おばあさん「まあ、男の子を さがして いるの？\n……くらくて、かおが よく 見えないわね。」',
+    'おばあさん「ともしびの あぶらが きれて しまったの。\nこの あぶらで、4つの ともしびに 火を ともして くれる？」',
+    'あぶらの つぼを あずかった！',
+  ]);
+}
+async function lightLamp(i) {
+  if (!F().c1_tLampQ) return say('ともしびの だいだ。あぶらが きれて、火が きえて いる。');
+  set('c1_lamp' + i); sfx.light();
+  const n = lampN(F());
+  await say([`ともしびに 火を ともした！（${n}/4）`].concat(n >= LAMPS.length ? ['ページくん「4つ ぜんぶ ついた！\nおばあさんに しらせよう。」'] : []));
+}
+async function lampsDone() {
+  set('c1_tLamps'); sfx.good();
+  await say([
+    'おばあさん「まあ、あかるく なった！ ありがとう。」',
+    'おばあさん「『あなたの みことばは わたしの 足の ともしび、\nわたしの みちの ひかりです。』」\n（詩篇 119:105）',
+    'おばあさん「……あかりの 中で 思い出したわ。\nわたしの おともだちの アンナさんの こと。」',
+    'おばあさん「12年まえ、アンナさんは ここで 赤ちゃんを 見て、\n神さまに かんしゃ して、すくいを まって いる 人たちに\nその 子の ことを はなしたの。」\n（ルカ 2:36-38）',
+    'おばあさん「あの ときの 赤ちゃんと おなじ 目を した 男の子が、\nこの 3日、おくの 門の 先で 先生たちと はなして いるわ。」',
+    'ページくん「きっと イエスさまだ！ おくの 門へ いこう！」',
+  ]);
+}
+async function leviteTalk() {
+  await say(['レビびと「この 先は、先生たちが 聖書を おしえて いる ところだ。」', 'レビびと「先生たちの ところへ 行きたいなら、\n聖書の しつもんに 3つ こたえて ごらん。」']);
+  const c = await choose(['こたえる', 'あとで']); hide();
+  if (c !== 0) return say('レビびと「いつでも おいで。」');
+  const QS = [
+    { q: 'しつもん 1\nすぎこしの まつりは、神さまが イスラエルの 人を\nどこから すくい出した ことを おぼえる まつり？', c: ['エジプト', 'ローマ', 'バビロン'], ref: '出エジプト記 12:17' },
+    { q: 'しつもん 2\n神さまが やくそくした すくいぬしが\nうまれる 町は どこ？', c: ['ベツレヘム', 'ナザレ', 'エリコ'], ref: 'ミカ書 5:2' },
+    { q: 'しつもん 3\n「きけ、イスラエル。……あなたは 心を つくし、\nたましいを つくし、ちからを つくして、\n○○を あいしなさい。」○○に 入るのは？', c: ['あなたの 神、主', 'じぶん', 'たからもの'], ref: '申命記 6:4-5' },
+  ];
+  for (const q of QS) {
+    for (;;) {
+      const opts = R.shuffle(q.c.slice());
+      const i = await choose(opts, { title: q.q }); hide();
+      if (opts[i] === q.c[0]) { sfx.good(); await say(`レビびと「せいかい！」\n（${q.ref}）`); break; }
+      sfx.bad(); await say('レビびと「おしい！ もう いちど かんがえて ごらん。」');
+    }
+  }
+  set('c1_tQuiz'); sfx.fanfare();
+  await say([
+    'レビびと「みごとだ！ きみも あの 男の子に まけない くらい、\n神さまの ことばを よく しって いるね。」',
+    'レビびと「3日まえから、先生たちの まん中に すわって、\nきいたり しつもん したり して いる 子が いるんだ。」\n（ルカ 2:46）',
+    'レビびと「さあ、とおりなさい。」',
+  ]);
+}
 async function foundJesus() {
   await say([
     'イエスさまが 先生たちの まん中に すわって、\nはなしを きいたり、しつもん したり して いた。\n（ルカ 2:46）',
@@ -1376,7 +1495,10 @@ R.addChapter({
     if (!f.c1_magi) return '博士たちを、町の 西がわの ヨセフさんたちの 家へ あんない しよう。';
     if (!f.c1_boss) return 'ベツレヘムの 南の 門から さばくを とおって エジプトへ にげよう。さばくの おわりに なにかが まって いる……。オアシスの らくだつかいの テントで やすめるよ。どくけしそうも わすれずに。';
     if (!f.c1_return) return 'エジプトの 町で、ヨセフさんに はなしかけよう。';
-    if (!f.c1_found) return '神殿の おくで イエスさまを さがそう。';
+    if (!f.c1_tDoves) return f.c1_tDovesQ ? `にげた はとを つかまえて、入り口の にわの はとやさんに かえそう（${doveN(f)}/3）。` : '神殿の 入り口の にわで、こまって いる 家族に はなしを きこう。';
+    if (!f.c1_tLamps) return f.c1_tLampQ ? (lampN(f) >= 4 ? 'いのって いる おばあさんに しらせよう。' : `女の にわの すみの ともしびに 火を ともそう（${lampN(f)}/4）。`) : '女の にわで、いのって いる おばあさんに はなしかけよう。';
+    if (!f.c1_tQuiz) return 'おくの 門の レビびとの しつもんに こたえよう。';
+    if (!f.c1_found) return '神殿の いちばん おくで、イエスさまを さがそう。';
     return 'だい2しょうを まってね！ それまで すきな ところを たんけん しよう。';
   },
 });

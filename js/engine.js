@@ -3104,6 +3104,7 @@ function pressOk() {
   if (G.mode === 'msg') advanceMsg();
   else if (G.mode === 'menu' && G.menu) G.menu.ok();
   else if (G.mode === 'card' && G.card) G.card();
+  else if (G.mode === 'shoot' && G.shoot) G.shoot.ok();
   else if (G.mode === 'map' && !P.moving) run(examine);
 }
 function pressMenu() {
@@ -3310,6 +3311,7 @@ function frame(now) {
   else if (G.scene === 'map' && MAP) drawMap();
   else if (G.scene === 'cut' && G.cutDraw) G.cutDraw(ctx);
   else if (G.scene === 'battle') { drawBattle(); if (G.atbOn && G.mode === 'menu') drawAtb(); }
+  else if (G.scene === 'shoot' && G.shoot) { G.shoot.update(dt); G.shoot.draw(); }
   else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
   ctx.restore();
   if (G.flash > 0) { ctx.fillStyle = `rgba(255,253,235,${G.flash})`; ctx.fillRect(0, 0, W, H); }
@@ -3319,6 +3321,258 @@ function frame(now) {
 }
 function loop(now) { frame(now); requestAnimationFrame(loop); }
 
+/* ========== シューティング（中ボスとの たたかいを ミニゲームに する） ==========
+   shooter('c4_ignoreBig', { minion: 'c4_ignore', lambs: 3, intro: [...] }) → 'win' か 'quit'
+   ・←↑↓→（スマホは じゅうじボタン か 画面を なぞる）で うごく。ひかりの ことばは じどうで でる
+   ・けってい：いのり（てきの たまを ぜんぶ けす。1かいの ちょうせんで 2かい）
+   ・まいごの 子ひつじに さわると たすけられる。opt.lambs ひき たすけると ボスが でて くる。ボスの ときは ハートが 1つ もどる
+   ・ひかりの まきもの を とると しばらく 3ほうこうに うてる
+   ・まけても なにも へらない。「もう いちど」で すぐ やりなおせる */
+let SHOOT_DRAG = null;
+cv.addEventListener('pointerdown', e => { if (G.scene === 'shoot' && G.shoot) { SHOOT_DRAG = { id: e.pointerId }; shootPointer(e); try { cv.setPointerCapture(e.pointerId); } catch (_) {} } });
+cv.addEventListener('pointermove', e => { if (SHOOT_DRAG && SHOOT_DRAG.id === e.pointerId) shootPointer(e); });
+['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, () => { SHOOT_DRAG = null; if (G.shoot) G.shoot.goal = null; }));
+function shootPointer(e) {
+  const S = G.shoot; if (!S) return;
+  const r = cv.getBoundingClientRect(), sc = Math.min(r.width / W, r.height / H); // object-fit:contain（上よせ）
+  const ox = r.left + (r.width - W * sc) / 2;
+  // ゆびで ひーろーが かくれない ように すこし 上に
+  S.goal = { x: (e.clientX - ox) / sc, y: (e.clientY - r.top) / sc - 14 };
+}
+async function shooter(key, opt = {}) {
+  const s = G.save, D = ENEMIES[key];
+  const diff = s.diff || 'easy';
+  const K = { gentle: { hearts: 6, spd: .65, hp: 70, rate: 1.35 }, easy: { hearts: 5, spd: .85, hp: 95, rate: 1 }, hard: { hearts: 3, spd: 1.1, hp: 120, rate: .8 } }[diff] || { hearts: 5, spd: .85, hp: 95, rate: 1 };
+  const needLambs = opt.lambs || 3;
+  const prevScene = G.scene;
+  const bossImg = D.img ? Object.assign(new Image(), { className: 'foeimg shootimg', alt: '', src: `img/bosses/${D.img}.jpg` }) : null;
+  const team = (s.active || []).filter(id => s.team[id] && s.team[id].hp > 0 && DISCIPLES[id]);
+  G.bgmLock = true; stopBgm(.1);
+  sfx.encounter();
+  await animate(.5, t => G.flash = (Math.floor(t * 6) % 2) * .7); G.flash = 0;
+  await fadeOut(.2);
+
+  const make = () => ({
+    hx: W / 2, hy: H - 24, hearts: K.hearts, inv: 0, fireCd: 0, power: 0, bombs: 2, bombFx: 0, saved: 0,
+    shots: [], eb: [], foes: [], lambs: [], items: [], parts: [], trail: [], scroll: 0,
+    spawnCd: 1.2, lambCd: 2.5, t: 0, state: 'wait', count: 3, goal: null,
+    boss: { on: false, x: W / 2, y: -40, hp: K.hp, max: K.hp, t: 0, pat: 0, patCd: 2, hit: 0, fade: 0, rage: false },
+  });
+  let S;
+  const B = () => S.boss;
+  const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < r * r;
+  const burst = (x, y, col, n = 8) => { for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 20 + Math.random() * 50; S.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: .5, col }); } };
+  const ebullet = (x, y, ang, v, r = 2.6, col = '#9af0e0') => S.eb.push({ x, y, vx: Math.cos(ang) * v * K.spd, vy: Math.sin(ang) * v * K.spd, r, col });
+  const hurt = () => {
+    if (S.inv > 0 || S.state !== 'play') return;
+    S.hearts--; S.inv = 1.6; G.shake = .4; sfx.hurt(); burst(S.hx, S.hy, '#ff8080');
+    if (S.hearts <= 0) { S.state = 'lose'; S.endT = 1.4; sfx.sad(); }
+  };
+  const bomb = () => {
+    if (S.state !== 'play' || S.bombs <= 0) return;
+    S.bombs--; S.bombFx = 1; sfx.light(); G.flash = .7;
+    S.eb.forEach(b => burst(b.x, b.y, '#fff6c0', 2)); S.eb = [];
+    S.foes.forEach(f => { burst(f.x, f.y, '#fff6c0'); }); S.foes = [];
+    if (B().on) { B().hp -= 6; B().hit = .3; }
+  };
+  const shootLine = text => { S.line = text; S.lineT = 2.6; };
+  // なかまは ひーろーの よこと うしろに すこし おくれて ついて くる
+  const MATE = [[-15, 7], [15, 7], [0, 15]];
+  const matePos = i => { const p = S.trail[Math.min(S.trail.length - 1, 5 + i * 3)] || [S.hx, S.hy], o = MATE[i % 3]; return [Math.max(6, Math.min(W - 6, p[0] + o[0])), Math.min(H - 4, p[1] + o[1])]; };
+
+  const update = dt => {
+    S.t += dt; S.scroll += dt * 30;
+    S.parts = S.parts.filter(p => (p.t -= dt) > 0); S.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; });
+    if (S.lineT > 0) S.lineT -= dt;
+    if (S.bombFx > 0) S.bombFx -= dt * 1.5;
+    if (S.state === 'wait') return;
+    if (S.state === 'count') { S.count -= dt; if (S.count <= 0) { S.state = 'play'; sfx.ok(); } return; }
+    if (S.state === 'win' || S.state === 'lose') { S.endT -= dt; if (S.state === 'win') { B().fade = Math.max(0, B().fade - dt * .8); if (Math.random() < .5) burst(B().x + (Math.random() - .5) * 50, B().y + (Math.random() - .5) * 50, '#a0f0e0', 3); } if (S.endT <= 0) S.done(S.state); return; }
+    if (S.paused) return;
+    // ひーろーを うごかす
+    let mx = 0, my = 0;
+    if (held.includes('left')) mx--; if (held.includes('right')) mx++; if (held.includes('up')) my--; if (held.includes('down')) my++;
+    const sp = 95;
+    if (mx || my) { const l = Math.hypot(mx, my); S.hx += mx / l * sp * dt; S.hy += my / l * sp * dt; }
+    else if (S.goal) { const dx = S.goal.x - S.hx, dy = S.goal.y - S.hy, l = Math.hypot(dx, dy); if (l > 1) { const m = Math.min(l, sp * 1.4 * dt); S.hx += dx / l * m; S.hy += dy / l * m; } }
+    S.hx = Math.max(8, Math.min(W - 8, S.hx)); S.hy = Math.max(H * .38, Math.min(H - 8, S.hy));
+    S.trail.unshift([S.hx, S.hy]); if (S.trail.length > 40) S.trail.pop();
+    if (S.inv > 0) S.inv -= dt;
+    if (S.power > 0) S.power -= dt;
+    // ひかりの ことば（じどう）
+    S.fireCd -= dt;
+    if (S.fireCd <= 0) {
+      S.fireCd = .17;
+      S.shots.push({ x: S.hx, y: S.hy - 8, vx: 0, vy: -230, d: 1 });
+      if (S.power > 0) { S.shots.push({ x: S.hx - 3, y: S.hy - 6, vx: -60, vy: -215, d: 1 }, { x: S.hx + 3, y: S.hy - 6, vx: 60, vy: -215, d: 1 }); }
+      // なかまも すこし うつ（ひとりずつ じゅんばんに）
+      if (team.length && Math.floor(S.t / .17) % 2 === 0) team.forEach((id, i) => { const p = matePos(i); S.shots.push({ x: p[0], y: p[1] - 6, vx: 0, vy: -200, d: .5, mate: true }); });
+      if (Math.floor(S.t / .17) % 6 === 0) sfx.blip();
+    }
+    S.shots.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; });
+    S.shots = S.shots.filter(b => b.y > -8 && b.x > -8 && b.x < W + 8 && !b.gone);
+    // ざこ（モヤモヤ）
+    S.spawnCd -= dt;
+    if (S.spawnCd <= 0) {
+      S.spawnCd = (B().on ? 4.2 : 1.6) * K.rate;
+      const n = B().on ? 2 : 2 + rand(2), x0 = 30 + Math.random() * (W - 60), side = Math.random() < .5 ? -1 : 1;
+      for (let i = 0; i < n; i++) S.foes.push({ x: x0 + (i - (n - 1) / 2) * 22, y: -10 - i * 14, t: i * .3, side, hp: 3, shot: 1 + Math.random() * 1.5 });
+    }
+    S.foes.forEach(f => {
+      f.t += dt; f.y += 26 * dt * (B().on ? .8 : 1); f.x += Math.sin(f.t * 2.2) * 30 * dt * f.side;
+      f.shot -= dt;
+      if (f.shot <= 0 && f.y > 0 && f.y < H * .6) { f.shot = 2.2 * K.rate + Math.random(); ebullet(f.x, f.y + 4, Math.atan2(S.hy - f.y, S.hx - f.x), 55, 2.2, '#c0e0d8'); }
+      if (near(f, { x: S.hx, y: S.hy }, 9)) { f.hp = 0; hurt(); }
+    });
+    // まいごの 子ひつじ（よこに あるいて くる）
+    S.lambCd -= dt;
+    if (S.lambCd <= 0 && S.lambs.length < 2) {
+      S.lambCd = B().on ? 7 : 3.2;
+      const fromL = Math.random() < .5;
+      S.lambs.push({ x: fromL ? -10 : W + 10, y: H * .5 + Math.random() * (H * .42), vx: (fromL ? 1 : -1) * (22 + Math.random() * 10), t: 0 });
+    }
+    S.lambs.forEach(l => {
+      l.t += dt; l.x += l.vx * dt;
+      if (near(l, { x: S.hx, y: S.hy }, 11)) {
+        l.gone = true; S.saved++; sfx.item(); burst(l.x, l.y, '#ffffff', 10);
+        if (B().on) { if (S.hearts < K.hearts) { S.hearts++; shootLine('子ひつじを たすけた！ ハートが 1つ もどった！'); } else shootLine('子ひつじを たすけた！'); }
+        else if (S.saved < needLambs) shootLine(`子ひつじを たすけた！（${S.saved}/${needLambs}）`);
+        if (!B().on && S.saved >= needLambs) { B().on = true; B().y = -40; G.shake = 1.2; sfx.roar(); shootLine(`${D.name}が あらわれた！`); playBgm('bigfight'); }
+      }
+    });
+    S.lambs = S.lambs.filter(l => !l.gone && l.x > -20 && l.x < W + 20);
+    // ひかりの まきもの
+    S.items.forEach(it => { it.y += 30 * dt; it.t = (it.t || 0) + dt; if (near(it, { x: S.hx, y: S.hy }, 11)) { it.gone = true; S.power = 9; sfx.good(); shootLine('ひかりの まきもの！ 3ほうこうに ひかりが でる！'); } });
+    S.items = S.items.filter(it => !it.gone && it.y < H + 10);
+    // ボス
+    const b = B();
+    if (b.on) {
+      b.t += dt; b.fade = Math.min(1, b.fade + dt);
+      const ty = 46; b.y += (ty - b.y) * Math.min(1, dt * 2);
+      b.x = W / 2 + Math.sin(b.t * (b.rage ? .9 : .6)) * (W * .3);
+      if (b.hit > 0) b.hit -= dt;
+      if (!b.rage && b.hp < b.max / 2) { b.rage = true; G.shake = .8; sfx.roar(); shootLine(`${D.name}が おこりだした！`); }
+      b.patCd -= dt;
+      if (b.patCd <= 0 && b.y > 20) {
+        const pats = b.rage ? 4 : 3, p = b.pat++ % pats;
+        b.patCd = (b.rage ? 1.7 : 2.3) * K.rate;
+        const ang = Math.atan2(S.hy - b.y, S.hx - b.x);
+        if (p === 0) for (let i = -1; i <= 1; i++) ebullet(b.x, b.y + 14, ang + i * .2, 70); // ねらいうち
+        if (p === 1) for (let i = 0; i < 7; i++) ebullet(b.x, b.y + 14, Math.PI / 2 + (i - 3) * .28, 55, 3, '#a0f0e0'); // おうぎ
+        if (p === 2) { const gap = 1 + rand(6); for (let i = 0; i < 9; i++) if (Math.abs(i - gap) > 1) S.eb.push({ x: 14 + i * 26.5, y: 50, vx: 0, vy: 42 * K.spd, r: 4, col: '#6ad0ff', wave: true }); } // つめたい なみ（すきまを くぐる）
+        if (p === 3) for (let i = 0; i < 12; i++) ebullet(b.x, b.y, i / 12 * Math.PI * 2 + b.t, 48, 2.6, '#c0a0ff'); // わっか
+      }
+      if (near({ x: b.x, y: b.y }, { x: S.hx, y: S.hy }, 22)) hurt();
+    }
+    // あたりはんてい
+    S.shots.forEach(sh => {
+      for (const f of S.foes) if (f.hp > 0 && near(sh, f, 8)) { f.hp -= sh.d; sh.gone = true; if (f.hp <= 0) { burst(f.x, f.y, '#c0e0d8'); sfx.hit(); if (Math.random() < .12 && S.power <= 0 && !S.items.length) S.items.push({ x: f.x, y: f.y }); } break; }
+      if (!sh.gone && b.on && b.fade > .5 && Math.abs(sh.x - b.x) < 26 && Math.abs(sh.y - b.y) < 30) { sh.gone = true; b.hp -= sh.d; b.hit = .12; if (Math.random() < .3) burst(sh.x, sh.y, '#fff6c0', 2); }
+    });
+    S.foes = S.foes.filter(f => f.hp > 0 && f.y < H + 12);
+    S.eb.forEach(e => { e.x += e.vx * dt; e.y += e.vy * dt; if (near(e, { x: S.hx, y: S.hy }, e.r + 2.5)) { e.gone = true; hurt(); } });
+    S.eb = S.eb.filter(e => !e.gone && e.y < H + 8 && e.y > -10 && e.x > -10 && e.x < W + 10);
+    if (b.on && b.hp <= 0 && S.state === 'play') { b.hp = 0; S.state = 'win'; S.endT = 2.2; S.eb = []; S.foes = []; sfx.win(); G.flash = .8; }
+  };
+
+  const heart = (x, y, on) => {
+    ctx.fillStyle = on ? '#ff5a6a' : '#4a3a48';
+    ctx.fillRect(x + 1, y, 2, 1); ctx.fillRect(x + 4, y, 2, 1); ctx.fillRect(x, y + 1, 7, 2); ctx.fillRect(x + 1, y + 3, 5, 1); ctx.fillRect(x + 2, y + 4, 3, 1); ctx.fillRect(x + 3, y + 5, 1, 1);
+  };
+  const draw = () => {
+    // たにの けしき（下へ ながれる）
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0a1a22'); g.addColorStop(1, '#1a3038');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#2a4048';
+    for (let i = 0; i < 14; i++) { const y = ((i * 37 + S.scroll) % (H + 20)) - 10, x = (i * 71) % W; ctx.fillRect(x, y, 3 + (i % 3) * 2, 2); }
+    ctx.fillStyle = '#3a3a34';
+    for (let i = 0; i < 12; i++) { const y = ((i * 29 + S.scroll * 1.6) % (H + 30)) - 15; ctx.fillRect(0, y, 8 + (i % 4) * 3, 14); ctx.fillRect(W - 8 - ((i + 2) % 4) * 3, (y + 60) % (H + 30) - 15, 8 + ((i + 2) % 4) * 3, 14); }
+    // ボス（え が ない ときは キャンバスに かく）
+    const b = B();
+    if (b.on && !bossImg) { ctx.save(); ctx.globalAlpha = b.fade; ctx.translate(b.x, b.y); ctx.scale(.35, .35); drawForm(Object.assign({}, D, { fade: b.fade }), G.t); ctx.restore(); }
+    if (b.on) glow(b.x, b.y, 46, 'rgba(120,240,220,A)', .18 * b.fade);
+    // 子ひつじ
+    S.lambs.forEach(l => { glow(l.x, l.y, 12, 'rgba(255,255,230,A)', .35 + .15 * Math.sin(G.t * 6)); drawPerson(l.x - 8, l.y - 9, l.vx < 0 ? 'left' : 'right', Math.floor(l.t * 6) % 2, 'sheep'); });
+    // まきもの
+    S.items.forEach(it => { glow(it.x, it.y, 10, 'rgba(255,230,120,A)', .6); ctx.fillStyle = '#141420'; ctx.fillRect(it.x - 5, it.y - 3, 10, 7); ctx.fillStyle = '#f4e8c0'; ctx.fillRect(it.x - 4, it.y - 2, 8, 5); ctx.fillStyle = '#c08a4a'; ctx.fillRect(it.x - 5, it.y - 3, 2, 7); ctx.fillRect(it.x + 3, it.y - 3, 2, 7); });
+    // ざこ
+    const mini = ENEMIES[opt.minion];
+    S.foes.forEach(f => { if (mini) drawMini(f.x - 8, f.y - 8, mini); else { ctx.fillStyle = '#4a6a6a'; ctx.beginPath(); ctx.arc(f.x, f.y, 6, 0, 7); ctx.fill(); } });
+    // なかま（うしろから ついて くる）
+    team.forEach((id, i) => { const p = matePos(i); ctx.globalAlpha = .85; drawPerson(p[0] - 8, p[1] - 8, 'up', Math.floor(S.t * 8) % 2, DISCIPLES[id].pal); ctx.globalAlpha = 1; });
+    // ひーろー
+    if (S.state !== 'lose' && !(S.inv > 0 && Math.floor(S.inv * 12) % 2)) {
+      glow(S.hx, S.hy, 14, 'rgba(255,245,200,A)', .3);
+      drawPerson(S.hx - 8, S.hy - 9, 'up', Math.floor(S.t * 8) % 2, 'hero');
+      ctx.fillStyle = '#fff'; ctx.fillRect(S.hx - 1, S.hy - 1, 2, 2); // あたる ところ
+    }
+    // ひかりの ことば
+    S.shots.forEach(sh => { ctx.fillStyle = sh.mate ? 'rgba(255,240,180,.8)' : '#fff6b0'; ctx.fillRect(sh.x - 1, sh.y - 3, 2, 6); });
+    // てきの たま
+    S.eb.forEach(e => { ctx.fillStyle = e.col; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(e.x - e.r * .3, e.y - e.r * .3, e.r * .35, 0, 7); ctx.fill(); });
+    S.parts.forEach(p => { ctx.globalAlpha = Math.min(1, p.t * 2); ctx.fillStyle = p.col; ctx.fillRect(p.x - 1, p.y - 1, 2, 2); }); ctx.globalAlpha = 1;
+    if (S.bombFx > 0) { ctx.fillStyle = `rgba(255,250,220,${S.bombFx * .5})`; ctx.beginPath(); ctx.arc(S.hx, S.hy, (1 - S.bombFx) * 260, 0, 7); ctx.fill(); }
+    // ようす
+    for (let i = 0; i < K.hearts; i++) heart(4 + i * 9, 4, i < S.hearts);
+    ctx.font = '8px DotGothic16, monospace'; ctx.fillStyle = '#fff'; ctx.textAlign = 'right';
+    ctx.fillText(`いのり ×${S.bombs}`, W - 4, 10);
+    if (!b.on) ctx.fillText(`子ひつじ ${Math.min(S.saved, needLambs)}/${needLambs}`, W - 4, 20);
+    ctx.textAlign = 'left';
+    if (S.power > 0) { ctx.fillStyle = '#ffe080'; ctx.fillText('ひかり ×3', 4, 20); }
+    if (b.on) { const w = 120, x = (W - w) / 2; ctx.fillStyle = '#141420'; ctx.fillRect(x - 1, H - 7, w + 2, 5); ctx.fillStyle = b.rage ? '#ff7a5a' : '#6ad0c0'; ctx.fillRect(x, H - 6, w * Math.max(0, b.hp) / b.max, 3); }
+    ctx.textAlign = 'center';
+    if (S.lineT > 0) { ctx.globalAlpha = Math.min(1, S.lineT); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, H * .3 - 9, W, 13); ctx.fillStyle = '#fff'; ctx.fillText(S.line, W / 2, H * .3); ctx.globalAlpha = 1; }
+    if (S.state === 'count') { ctx.font = '24px DotGothic16, monospace'; ctx.fillStyle = '#ffe14a'; ctx.fillText(S.count > .1 ? String(Math.ceil(S.count)) : 'スタート！', W / 2, H / 2); }
+    if (S.state === 'win') { ctx.font = '16px DotGothic16, monospace'; ctx.fillStyle = '#ffe14a'; ctx.fillText('やった！', W / 2, H / 2 + 10); }
+    if (S.state === 'lose') { ctx.font = '16px DotGothic16, monospace'; ctx.fillStyle = '#ff9a9a'; ctx.fillText('ざんねん……', W / 2, H / 2); }
+    ctx.textAlign = 'left';
+    // ボスの え を うごきに あわせる
+    if (bossImg) {
+      if (!bossImg.parentNode && b.on) foeLayer.appendChild(bossImg);
+      const hpct = 42;
+      bossImg.style.height = hpct + '%';
+      bossImg.style.left = (b.x / W * 100) + '%';
+      bossImg.style.bottom = (100 - (b.y + 32) / H * 100) + '%';
+      bossImg.style.transform = `translateX(-50%) scale(${(1 + (b.rage ? Math.sin(G.t * 10) * .02 : 0)).toFixed(3)})`;
+      bossImg.style.opacity = (b.hit > 0 && Math.floor(b.hit * 30) % 2 ? .35 : b.fade * (1 - Math.min(1, G.fade || 0))).toFixed(3);
+      bossImg.style.filter = b.rage ? 'saturate(1.4) hue-rotate(-20deg)' : '';
+    }
+  };
+
+  let result;
+  for (;;) {
+    S = make();
+    G.shoot = { update, draw, ok: bomb, get S() { return S; } };
+    G.scene = 'shoot'; G.mode = 'shoot'; updateStatus();
+    playBgm(opt.bgm || 'battle');
+    await fadeIn(.3);
+    if (opt.intro) { await say(opt.intro); G.mode = 'shoot'; opt.intro = null; }
+    S.state = 'count';
+    const r = await new Promise(res => { S.done = res; });
+    if (r === 'win') { result = 'win'; break; }
+    G.mode = 'none';
+    await say(['ページくん「おしい！ あと すこし！」', 'ページくん「子ひつじを たすけると ハートが もどるよ。\nあぶない ときは『けってい』で いのろう！」']);
+    const c = await choose(['もう いちど', 'あとで']);
+    if (c !== 0) { result = 'quit'; break; }
+    await fadeOut(.2);
+  }
+  G.mode = 'none';
+  if (result === 'win') {
+    stopBgm(.15);
+    const E = makeEnemy(key);
+    const exp = Math.round(E.exp * (diff === 'gentle' ? 2 : 1)), gold = E.gold;
+    await say([`${D.name}は はれて きえた！`, `けいけんち ${exp}と\n${gold} デナリを てに いれた！`]);
+    s.exp += exp; s.gold += gold; updateStatus();
+    await levelUps();
+  }
+  await fadeOut(.3);
+  if (bossImg) bossImg.remove();
+  G.shoot = null; SHOOT_DRAG = null;
+  G.scene = prevScene === 'shoot' ? 'map' : prevScene; G.steps = 0; G.bgmLock = false; writeSave(); updateStatus();
+  await fadeIn(.3);
+  return result;
+}
+
 /* ========== 章の ファイルから つかう もの ========== */
 const RPG = window.RPG = {
   ruby, TS, W, H, ctx, G, P, ANIMALS, GLOWY, LONG_HAIR, MAPS, CHAPTERS, ENEMIES, ITEMS, GEAR, SKILLS, QUIZ, TRACKS, PALS, CUTS,
@@ -3326,7 +3580,7 @@ const RPG = window.RPG = {
   playBgm, stopBgm, sfx, cut, endCut, drawPerson, drawPix, drawBook, glow, npcWalk, npcFace, npcPlace, npcHide, npcById, heroWalk, heroFace,
   setParty, give, giveGold, hasItem, takeItem, shop, inn, setRest, healFull, restScene, chapterClear, chapterCard, chapterStart, bigArt, makeSpell, readSpell, writeSave, updateStatus,
   addChapter, stats, expTo, tileAt, levelUps, makeRoom, door, ROOM_T, clearConds, FACE_NAMES, FACE_DEF,
-  DISCIPLES, joinTeam, leaveTeam, units, saveGame, dstats, drawForm, makeEnemy,
+  DISCIPLES, joinTeam, leaveTeam, units, saveGame, dstats, drawForm, makeEnemy, shooter,
   get map() { return MAP; },
   shake: (s = .5) => { G.shake = s; },
   boot() {
