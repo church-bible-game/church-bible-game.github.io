@@ -560,10 +560,9 @@ async function blessEvent() {
     'イエスさま「神の 国は、このような 者たちの ものなのです。」\n（マルコ 10:14）',
   ]);
   G.c4bless = 0;
-  await R.bigArt('jesus', '子どもたちを しゅくふく する');
-  await cut(drawBlessing);
+  await cut(drawBlessingArt);
   playBgm('hope');
-  await R.animate(2.4, t => { G.c4bless = t; });
+  await R.animate(4, t => { G.c4bless = t; });
   await say([
     'イエスさまは 子どもたちを だきあげ、\nひとり ひとりに 手を おいて しゅくふく された。\n（マルコ 10:16）',
     'イエスさま「子どもの ように 神さまを うけいれる 人で なければ、\nけっして 神の 国に 入る ことは できません。」\n（マルコ 10:15）',
@@ -1137,6 +1136,69 @@ const A4 = {
   maryB:  { robe: '#5a7ab8', robeL: '#8aa0d8', robeD: '#3a4a7a', hair: '#2a1a0a', hairD: '#140a04', skin: '#f0c090', skinD: '#c08a60' },
   laz:    { robe: '#f4f0e4', robeL: '#ffffff', robeD: '#c8c4b4', hair: '#e8e4d8', hairD: '#c8c4b4', skin: '#f0ece0', skinD: '#c8c4b4' },
 };
+/* 子どもたちを しゅくふく する（ユーザーの 絵 img/scenes/blessing.jpg を そのまま つかって うごかす）
+   G.c4bless：0＝かけよって くる 子どもたち → 0.5＝イエスさまが 手を おく → 1＝みんなが あたたかい 光に つつまれる */
+const BLESS_IMG = new Image(); BLESS_IMG.src = 'img/scenes/blessing.jpg';
+const BM = { w: 807, h: 1080, sun: [650, 70], jHead: [338, 220], hand: [398, 352], kid: [418, 410],
+  kids: [[70, 250], [545, 330], [640, 345], [748, 395], [770, 500], [96, 560], [610, 640]],
+  flowers: [[519, 430], [732, 600], [189, 668], [770, 790]] };
+const BSP = Array.from({ length: 60 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawBlessingArt(c) {
+  if (!BLESS_IMG.complete || !BLESS_IMG.naturalWidth) return drawBlessing(c);
+  const t = G.t, ez = p => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
+  const b = Math.min(1, G.c4bless || 0), p1 = ez(Math.min(1, b / .55)), p2 = ez(Math.max(0, (b - .55) / .45));
+  // カメラ：かけて くる 子どもたち → 子どもの あたまに 手を おく イエスさま → みんなが あつまる ぜんたい
+  const s0 = [380, 760, 600], s1 = [385, 300, 380], s2 = [403, 300, 807];
+  const lp = i => lerp(lerp(s0[i], s1[i], p1), s2[i], p2);
+  let cx = lp(0), cy = lp(1), vw = lp(2) * (1 - .012 * Math.sin(t * .45));
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(BM.w - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(BM.h - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(BLESS_IMG, 0, 0, BM.w, BM.h);
+  const rad = (x, y, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  const pulse = .85 + .15 * Math.sin(t * 2);
+  c.globalCompositeOperation = 'lighter';
+  // 木の あいだから さしこむ 夕日の ひかり（ゆっくり ゆれる）
+  for (let i = 0; i < 5; i++) {
+    const a = 2.05 + i * .13 + Math.sin(t * .3 + i) * .03, len = 1300, w = .035 + .015 * Math.sin(t * .7 + i * 2);
+    const g = c.createLinearGradient(BM.sun[0], BM.sun[1], BM.sun[0] + Math.cos(a) * len, BM.sun[1] + Math.sin(a) * len);
+    g.addColorStop(0, `rgba(255,225,150,${.16 + .06 * Math.sin(t * .8 + i)})`); g.addColorStop(1, 'rgba(255,225,150,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(BM.sun[0], BM.sun[1]);
+    c.lineTo(BM.sun[0] + Math.cos(a - w) * len, BM.sun[1] + Math.sin(a - w) * len); c.lineTo(BM.sun[0] + Math.cos(a + w) * len, BM.sun[1] + Math.sin(a + w) * len); c.fill();
+  }
+  rad(BM.sun[0], BM.sun[1], 160, '255,230,170', .25 * pulse);
+  // イエスさまと、子どもの あたまに おいた 手の ひかり
+  rad(BM.jHead[0], BM.jHead[1], 70 + 30 * p1, '255,240,200', (.12 + .18 * p1) * pulse);
+  rad(BM.hand[0], BM.hand[1], 40 + 50 * p1, '255,245,215', (.1 + .45 * p1) * pulse * (1 - .3 * p2));
+  rad(BM.kid[0], BM.kid[1], 50 + 40 * p1, '255,238,200', .3 * p1 * pulse);
+  // しゅくふくの 光の わ（手から ひろがって、子どもたち みんなに とどく）
+  if (b > .45) { const q = ((t - 0) * .45) % 1, r = 20 + q * 520; c.strokeStyle = `rgba(255,240,200,${.35 * (1 - q) * Math.min(1, (b - .45) * 4)})`; c.lineWidth = 5; c.beginPath(); c.arc(BM.hand[0], BM.hand[1], r, 0, 7); c.stroke(); }
+  // 子どもたちも あたたかく かがやく
+  BM.kids.forEach(([x, y], i) => rad(x, y, 46, '255,232,190', .22 * p2 * (.7 + .3 * Math.sin(t * 2.2 + i))));
+  // 花が ゆれて、ひかりの つぶが ふわっと のぼる
+  BM.flowers.forEach(([x, y], i) => {
+    rad(x, y, 30, '255,245,220', .12 + .06 * Math.sin(t * 3 + i));
+    for (let j = 0; j < 4; j++) { const q = (t * .35 + i * .23 + j * .25) % 1, a = .5 * Math.sin(q * Math.PI); c.fillStyle = `rgba(255,248,210,${a})`; c.beginPath(); c.arc(x + Math.sin(q * 6 + j) * 14, y - q * 90, 2.2, 0, 7); c.fill(); }
+  });
+  // 空中を ただよう ひかりの つぶ
+  for (let i = 0; i < 40; i++) {
+    const p = BSP[i], y = BM.h - ((p.a * BM.h + t * (14 + 12 * p.b)) % BM.h), x = (p.c * BM.w + Math.sin(t * .6 + i) * 18) % BM.w;
+    const a = (.25 + .35 * p2) * Math.max(0, Math.sin(t * 1.5 + p.b * 11));
+    if (a > 0) { c.fillStyle = `rgba(255,236,180,${a})`; c.beginPath(); c.arc(x, y, 1.6 + 1.4 * p.c, 0, 7); c.fill(); }
+  }
+  c.globalCompositeOperation = 'source-over';
+  // 花びらが ひらひら おちる
+  for (let i = 0; i < 14; i++) {
+    const p = BSP[i + 40], y = ((p.a * BM.h + t * (26 + 18 * p.b)) % (BM.h + 40)) - 20, x = (p.c * BM.w + Math.sin(t * 1.3 + i) * 26 + BM.w) % BM.w;
+    c.save(); c.translate(x, y); c.rotate(t * (1 + p.b) + i); c.scale(1, .5 + .5 * Math.abs(Math.sin(t * 2 + i)));
+    c.fillStyle = ['#f4f0ff', '#c8a8f0', '#fff4c0', '#f8d0e0'][i % 4]; c.globalAlpha = .8; c.beginPath(); c.ellipse(0, 0, 4, 2.4, 0, 0, 7); c.fill(); c.restore();
+  }
+  c.globalAlpha = 1;
+  c.restore();
+}
 // 子どもを しゅくふく する（マルコ 10）
 function drawBlessing(c) {
   const t = G.t, b = G.c4bless || 0;
@@ -1222,7 +1284,7 @@ function drawLazarus(c) {
   figure(c, 98, 170, 1.1, Object.assign({}, ART.jesus, { pose: st >= 1 ? 'command' : 'open', turn: .7, halo: lz }));
   if (lz > 0) for (let i = 0; i < 22; i++) { const p = (t * .35 + i / 22) % 1; c.fillStyle = `rgba(255,250,220,${(1 - p) * lz})`; c.fillRect(150 + Math.sin(i * 1.9) * 30 * p, 110 - p * 70, 1.2, 1.2); }
 }
-R.c4art = { drawBlessing, drawZacchaeus, drawLazarus }; // たしかめ よう
+R.c4art = { drawBlessing, drawBlessingArt, drawZacchaeus, drawLazarus }; // たしかめ よう
 
 /* ---------- BGM（オリジナル曲） ---------- */
 const tracks = {
