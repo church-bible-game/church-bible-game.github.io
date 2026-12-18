@@ -2665,7 +2665,7 @@ async function foeDown(e) {
    じかんは メニューが でて いる ときだけ へる（メッセージを よんで いる ときは とまる）。
    わざ・どうぐ・みことば（クイズ）を えらんで いる あいだも へる。 */
 const ATB_SEC = 10, ATB = { atb: true };
-const isHard = () => G.save.diff === 'hard';
+const isHard = () => G.save.diff === 'hard' || G.save.diff === 'expert'; // もっと むずかしい（expert）も アクティブ せんとう
 // ひとりの ばん（こうどう したら true、にげたら 'run'）
 async function unitTurn(u, canRun) {
   G.atbLeft = ATB_SEC;
@@ -2829,6 +2829,8 @@ async function battle(key, opt = {}) {
   if (!isHard()) foes.forEach(e => { e.atk = Math.max(1, Math.round(e.atk * .85)); });
   // やさしい：てきの HPは 70%、こうげきは ふつうの 70%（ボスは 50%）、けいけんちは 2ばい
   if (G.save.diff === 'gentle') foes.forEach(e => { e.atk = Math.max(1, Math.round(e.atk * (e.big ? .5 : .7))); e.hp = e.max = Math.max(1, Math.round(e.hp * .7)); e.exp = e.exp * 2; });
+  // もっと むずかしい：てきの HPと こうげきは むずかしいの 1.2ばい（ボスも ざこも）
+  if (G.save.diff === 'expert') foes.forEach(e => { e.atk = Math.round(e.atk * 1.2); e.hp = e.max = Math.round(e.hp * 1.2); });
   placeFoes(foes);
   G.tipHeal = false; G.guards = {};
   G.bgmLock = true; stopBgm(.1);
@@ -2948,18 +2950,19 @@ async function levelUps() {
 }
 
 // むずかしさを えらぶ（はじめから の ときと、メニューから）
-// えらぶ じゅん：やさしい（gentle）／ふつう（easy：まえの「やさしい」と おなじ）／むずかしい（hard）
-const DIFF_KEYS = ['gentle', 'easy', 'hard'];
+// えらぶ じゅん：やさしい（gentle）／ふつう（easy：まえの「やさしい」と おなじ）／むずかしい（hard）／もっと むずかしい（expert）
+const DIFF_KEYS = ['gentle', 'easy', 'hard', 'expert'];
 const DIFF_DESC = [
   'てきが とても\nよわい。\nどく・まひに\nならない。\nけいけんちは\n2ばい！',
   'じっくり えらんで たたかえる。\nてきの こうげきも すこし よわい。',
   `アクティブ せんとう！\nコマンドを ${ATB_SEC}びょう いないに\nえらばないと、てきが\nかってに こうげき して くる。\n\n（おにいさん・おねえさん むけ）`,
+  'むずかしいより\nさらに きびしい！\nてきの HPと\nこうげきが 1.2ばい。\nシューティングは\nライフ 3つ。\n（おとな むけ）',
 ];
 async function chooseDiff(canBack) {
-  const opts = ['やさしい', 'ふつう', 'むずかしい'].concat(canBack ? ['もどる'] : []);
+  const opts = ['やさしい', 'ふつう', 'むずかしい', 'もっと むずかしい'].concat(canBack ? ['もどる'] : []);
   const now = Math.max(0, DIFF_KEYS.indexOf(G.save.diff));
   const i = await choose(opts, { title: canBack ? `いまの むずかしさ：${opts[now]}` : 'むずかしさを えらんでね', cls: 'wide', start: now, desc: k => DIFF_DESC[k] || 'もどる' });
-  if (i > 2) return;
+  if (i > 3) return;
   G.save.diff = DIFF_KEYS[i];
   if (G.save.diff === 'gentle') clearConds(); // やさしい では どく・まひに ならない
   if (canBack) await say(`むずかしさを「${opts[i]}」に したよ。`);
@@ -3082,7 +3085,7 @@ function onStep() {
     const list = z ? z.list : enc.list;
     if (list && list.length) {
       const rare = enc.rare || (CHAPTERS[G.save.ch] || {}).rare;
-      if (rare && ENEMIES[rare] && Math.random() < (G.save.diff === 'gentle' ? .1 : .03)) run(() => battle(rare, { wild: true }));
+      if (rare && ENEMIES[rare] && Math.random() < (G.save.diff === 'gentle' ? .1 : G.save.diff === 'expert' ? .02 : .03)) run(() => battle(rare, { wild: true }));
       else { const n = G.save.ch >= 2 ? groupSize() : 1; run(() => battle(Array.from({ length: n }, () => pick(list)), { wild: true })); }
     }
   }
@@ -3362,7 +3365,7 @@ async function shooter(key, opt = {}) {
   const s = G.save, D = ENEMIES[key];
   const diff = s.diff || 'easy';
   // ライフは どの むずかしさでも 5。やさしい・ふつうは たまを おそく・すくなく、ボスの HPを ひくく、いのりを おおく する
-  const K = { gentle: { hearts: 5, spd: .5, hp: 50, rate: 1.75, bombs: 4, inv: 2.4, hitR: 1.2, ring: false, gap: 2, drop: .3 }, easy: { hearts: 5, spd: .68, hp: 72, rate: 1.3, bombs: 3, inv: 2, hitR: 1.8, ring: true, gap: 1, drop: .2 }, hard: { hearts: 5, spd: 1.1, hp: 120, rate: .8, bombs: 2, inv: 1.6, hitR: 2.5, ring: true, gap: 1, drop: .12 } }[diff] || { hearts: 5, spd: .68, hp: 72, rate: 1.3, bombs: 3, inv: 2, hitR: 1.8, ring: true, gap: 1, drop: .2 };
+  const K = { gentle: { hearts: 5, spd: .5, hp: 50, rate: 1.75, bombs: 4, inv: 2.4, hitR: 1.2, ring: false, gap: 2, drop: .3 }, easy: { hearts: 5, spd: .68, hp: 72, rate: 1.3, bombs: 3, inv: 2, hitR: 1.8, ring: true, gap: 1, drop: .2 }, hard: { hearts: 5, spd: 1.1, hp: 120, rate: .8, bombs: 2, inv: 1.6, hitR: 2.5, ring: true, gap: 1, drop: .12 }, expert: { hearts: 3, spd: 1.2, hp: 144, rate: .72, bombs: 2, inv: 1.6, hitR: 2.5, ring: true, gap: 1, drop: .12 } }[diff] || { hearts: 5, spd: .68, hp: 72, rate: 1.3, bombs: 3, inv: 2, hitR: 1.8, ring: true, gap: 1, drop: .2 };
   const needLambs = opt.lambs || 3;
   // ひろう もの（ふつうは 子ひつじ。opt.pick で かえられる）と せいけい（opt.bg：'valley' たに／'slope' けわしい のぼりざか）
   const PK = Object.assign({ name: '子ひつじ', verb: 'たすけた', sprite: 'sheep', fall: false }, opt.pick || {});
