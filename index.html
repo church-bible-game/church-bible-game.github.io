@@ -49,7 +49,8 @@ header h1 { font-size:16px; margin:0; color:var(--gold); font-weight:normal; let
 
 #menu { right:3%; bottom:3%; min-width:42%; max-height:94%; overflow:auto; padding:6px 8px; }
 #menu.wide { left:3%; }
-#menu.center { left:50%; right:auto; top:56%; bottom:auto; transform:translateX(-50%); min-width:62%; }
+/* まん中の かくにん（はい・いいえ）：下に はみださないように、下から おく */
+#menu.center { left:50%; right:auto; top:auto; bottom:4%; transform:translateX(-50%); min-width:62%; max-width:94%; }
 #menu .mtitle { padding:2px 4px 6px; white-space:pre-wrap; border-bottom:1px dashed #888; margin-bottom:4px; }
 #menu .mopts { display:grid; grid-template-columns:1fr; }
 #menu.grid2 .mopts { grid-template-columns:1fr 1fr; }
