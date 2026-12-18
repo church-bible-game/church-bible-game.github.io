@@ -890,14 +890,13 @@ async function zacEvent() {
   G.bgmLock = true; stopBgm(.6);
   await say(['イエスさまは いちじくぐわの 木の 下で たちどまり、\n上を 見あげた。']);
   G.c4zac = 0;
-  await R.bigArt('jesus', 'ザアカイ、おりて きなさい');
-  await cut(drawZacchaeus);
+  await cut(drawZacArt);
   playBgm('hope');
-  await R.animate(1.6, t => { G.c4zac = t * .5; });
+  await R.animate(2.6, t => { G.c4zac = t * .5; });
   await say([
     'イエスさま「ザアカイ、いそいで おりて きなさい。\nきょうは あなたの 家に とまる ことに して いるから。」\n（ルカ 19:5）',
   ]);
-  await R.animate(1.6, t => { G.c4zac = .5 + t * .5; });
+  await R.animate(2.6, t => { G.c4zac = .5 + t * .5; });
   await say([
     'ザアカイは いそいで おりて きて、よろこんで\nイエスさまを むかえた。\n（ルカ 19:6）',
     'まわりの 人「あの かたは つみびとの 家に いって\nとまるのか！」\n（ルカ 19:7）',
@@ -1366,6 +1365,71 @@ function drawBlessing(c) {
   if (b > .5) for (let i = 0; i < 18; i++) { const p = (t * .3 + i / 18) % 1; c.fillStyle = `rgba(255,244,200,${(1 - p) * (b - .5) * 2})`; c.fillRect(120 + Math.sin(i * 2.3) * 50 * p, 120 - p * 90, 1.3, 1.3); }
 }
 // ザアカイ（ルカ 19）
+/* ザアカイ、おりて きなさい（ユーザーの 絵 img/scenes/zacchaeus.jpg を そのまま つかって うごかす）
+   G.c4zac：0＝木を 見あげる イエスさま → 0.5＝木の 上の ザアカイ（「いそいで おりて きなさい」）→ 1＝みんなが うつる ぜんたい（ザアカイが おりて くる） */
+const ZAC_IMG = new Image(); ZAC_IMG.src = 'img/scenes/zacchaeus.jpg';
+const ZM = { w: 807, h: 1080, zFace: [478, 112], zBody: [560, 240], jFace: [275, 515], jHand: [447, 440], sun: [215, 330],
+  crowd: [[45, 580], [140, 560], [482, 600], [530, 585], [560, 640], [760, 590]], leaves: [[120, 120], [300, 60], [420, 250], [620, 30], [700, 400], [250, 260]] };
+const ZSP = Array.from({ length: 60 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawZacArt(c) {
+  if (!ZAC_IMG.complete || !ZAC_IMG.naturalWidth) return drawZacchaeus(c);
+  const t = G.t, ez = p => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
+  const z = Math.min(1, G.c4zac || 0), p1 = ez(Math.min(1, z / .5)), p2 = ez(Math.max(0, (z - .5) / .5));
+  // カメラ：見あげる イエスさま → うでの さきの ザアカイ → みんなが うつる ぜんたい
+  const s0 = [330, 470, 420], s1 = [530, 130, 440], s2 = [403, 260, 807];
+  const lp = i => lerp(lerp(s0[i], s1[i], p1), s2[i], p2);
+  let cx = lp(0), cy = lp(1), vw = lp(2) * (1 - .012 * Math.sin(t * .45));
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(ZM.w - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(ZM.h - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(ZAC_IMG, 0, 0, ZM.w, ZM.h);
+  const rad = (x, y, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  const pulse = .85 + .15 * Math.sin(t * 2);
+  c.globalCompositeOperation = 'lighter';
+  // 木の はの あいだから こぼれる ひかり（ゆらゆら）
+  ZM.leaves.forEach(([x, y], i) => rad(x + Math.sin(t * .7 + i) * 8, y + Math.cos(t * .5 + i) * 6, 50 + 10 * Math.sin(t + i), '255,235,170', .1 + .06 * Math.sin(t * 1.3 + i * 2)));
+  for (let i = 0; i < 4; i++) {
+    const a = .9 + i * .16 + Math.sin(t * .3 + i) * .03, len = 900, w = .03 + .012 * Math.sin(t * .7 + i * 2);
+    const g = c.createLinearGradient(ZM.sun[0], ZM.sun[1] - 300, ZM.sun[0] + Math.cos(a) * len, ZM.sun[1] - 300 + Math.sin(a) * len);
+    g.addColorStop(0, `rgba(255,230,160,${.12 + .05 * Math.sin(t * .8 + i)})`); g.addColorStop(1, 'rgba(255,230,160,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(ZM.sun[0], ZM.sun[1] - 300);
+    c.lineTo(ZM.sun[0] + Math.cos(a - w) * len, ZM.sun[1] - 300 + Math.sin(a - w) * len); c.lineTo(ZM.sun[0] + Math.cos(a + w) * len, ZM.sun[1] - 300 + Math.sin(a + w) * len); c.fill();
+  }
+  // イエスさまの かおと、ザアカイを よぶ 手
+  rad(ZM.jFace[0], ZM.jFace[1], 70, '255,240,205', (.12 + .1 * p1) * pulse);
+  rad(ZM.jHand[0], ZM.jHand[1], 30 + 40 * p1, '255,245,215', (.1 + .4 * p1) * pulse * (1 - .4 * p2));
+  // 手から ザアカイへ のびる ひかりの みち（よばれた！）
+  if (p1 > .2) {
+    const a = Math.min(1, (p1 - .2) * 1.6) * (1 - .6 * p2);
+    for (let i = 0; i < 10; i++) { const q = ((t * .6 + i / 10) % 1), x = lerp(ZM.jHand[0], ZM.zFace[0], q), y = lerp(ZM.jHand[1], ZM.zFace[1] + 30, q) - Math.sin(q * Math.PI) * 30;
+      c.fillStyle = `rgba(255,245,210,${.55 * a * Math.sin(q * Math.PI)})`; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); }
+  }
+  // ザアカイの おどろきと よろこび
+  rad(ZM.zFace[0], ZM.zFace[1], 50 + 30 * p1, '255,238,200', .32 * p1 * pulse);
+  rad(ZM.zBody[0], ZM.zBody[1], 110 + 60 * p2, '255,232,180', .18 * p2 * pulse);
+  if (p1 > .5) for (let i = 0; i < 3; i++) { const q = (t * .8 + i / 3) % 1; c.strokeStyle = `rgba(255,250,220,${.6 * (1 - q) * Math.min(1, (p1 - .5) * 3)})`; c.lineWidth = 2; c.beginPath(); c.moveTo(ZM.zFace[0] - 40 - q * 14, ZM.zFace[1] - 40 + i * 10); c.lineTo(ZM.zFace[0] - 52 - q * 14, ZM.zFace[1] - 50 + i * 10); c.stroke(); }
+  // よろこびの きらきら（おりて くる とき）
+  if (p2 > 0) for (let i = 0; i < 20; i++) { const p = ZSP[i], q = (t * (.4 + .3 * p.b) + p.a) % 1, x = ZM.zBody[0] + (p.c - .5) * 200, y = ZM.zBody[1] + 120 - q * 260;
+    const a = .7 * p2 * Math.sin(q * Math.PI); if (a > 0) { c.fillStyle = `rgba(255,245,200,${a})`; c.fillRect(x - 1.5, y - 1.5, 3, 3); } }
+  // あつまった 人たちも 上を 見あげて ざわざわ
+  ZM.crowd.forEach(([x, y], i) => rad(x, y, 40, '255,230,190', (.05 + .12 * p2) * (.7 + .3 * Math.sin(t * 2 + i))));
+  // ただよう ひかりの つぶ
+  for (let i = 0; i < 26; i++) { const p = ZSP[i + 20], y = ZM.h - ((p.a * ZM.h + t * (10 + 10 * p.b)) % ZM.h), x = (p.c * ZM.w + Math.sin(t * .6 + i) * 16) % ZM.w;
+    const a = .3 * Math.max(0, Math.sin(t * 1.5 + p.b * 11)); if (a > 0) { c.fillStyle = `rgba(255,236,180,${a})`; c.beginPath(); c.arc(x, y, 1.5 + p.c, 0, 7); c.fill(); } }
+  c.globalCompositeOperation = 'source-over';
+  // ひらひら おちる いちじくぐわの は（ザアカイが うごくと たくさん おちる）
+  const nLeaf = 6 + Math.round(10 * p2);
+  for (let i = 0; i < nLeaf; i++) {
+    const p = ZSP[i + 46 - (i > 13 ? 14 : 0)], y = ((p.a * 700 + t * (30 + 20 * p.b) + i * 37) % 760) - 20, x = 380 + p.c * 420 + Math.sin(t * 1.2 + i) * 30;
+    c.save(); c.translate(x, y); c.rotate(t * (1 + p.b) + i); c.scale(1, .45 + .55 * Math.abs(Math.sin(t * 2 + i)));
+    c.fillStyle = i % 3 ? '#6a8a2a' : '#a8b84a'; c.globalAlpha = .85; c.beginPath(); c.ellipse(0, 0, 7, 4, 0, 0, 7); c.fill(); c.restore();
+  }
+  c.globalAlpha = 1;
+  c.restore();
+}
 function drawZacchaeus(c) {
   const t = G.t, z = G.c4zac || 0;
   let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5a9ae0'); g.addColorStop(.7, '#f8d8a0'); g.addColorStop(1, '#e8c088');
@@ -1425,7 +1489,7 @@ function drawLazarus(c) {
   figure(c, 98, 170, 1.1, Object.assign({}, ART.jesus, { pose: st >= 1 ? 'command' : 'open', turn: .7, halo: lz }));
   if (lz > 0) for (let i = 0; i < 22; i++) { const p = (t * .35 + i / 22) % 1; c.fillStyle = `rgba(255,250,220,${(1 - p) * lz})`; c.fillRect(150 + Math.sin(i * 1.9) * 30 * p, 110 - p * 70, 1.2, 1.2); }
 }
-R.c4art = { drawBlessing, drawBlessingArt, drawZacchaeus, drawLazarus }; // たしかめ よう
+R.c4art = { drawBlessing, drawBlessingArt, drawZacchaeus, drawZacArt, drawLazarus }; // たしかめ よう
 
 /* ---------- BGM（オリジナル曲） ---------- */
 const tracks = {
