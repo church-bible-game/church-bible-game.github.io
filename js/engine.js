@@ -181,7 +181,7 @@ const RUBY = {
   休: 'やす', 牛: 'うし', 教: 'おし', 教会: 'きょうかい', 月: 'つき', 見: 'み', 元気: 'げんき', 言: 'い', 湖: 'みずうみ', 光: 'ひかり', 口: 'くち',
   高: 'たか', 国: 'くに', 祭司: 'さいし', 三: 'さん', 山: 'やま', 子: 'こ', 子孫: 'しそん', 市場: 'いちば', 思: 'おも', 者: 'もの', 主: 'しゅ',
   主人: 'しゅじん', 手: 'て', 手分: 'てわ', 酒: 'さけ', 出: 'で', 出口: 'でぐち', 書: 'か', 女: 'おんな', 小: 'こ', 小屋: 'こや', 小羊: 'こひつじ',
-  少年: 'しょうねん', 章: 'しょう', 上: 'うえ', 場: 'ば', 食: 'た', 心: 'こころ', 森: 'もり', 神: 'かみ', 神殿: 'しんでん', 人: 'ひと', 人間: 'にんげん',
+  少年: 'しょうねん', 青年: 'せいねん', 章: 'しょう', 上: 'うえ', 場: 'ば', 食: 'た', 心: 'こころ', 森: 'もり', 神: 'かみ', 神殿: 'しんでん', 人: 'ひと', 人間: 'にんげん',
   水: 'みず', 水路: 'すいろ', 世: 'よ', 星: 'ほし', 正: 'ただ', 生: 'い', 聖書: 'せいしょ', 声: 'こえ', 西: 'にし', 石: 'いし', 赤: 'あか', 先: 'さき',
   先生: 'せんせい', 川: 'かわ', 前: 'まえ', 創世記: 'そうせいき', 草: 'くさ', 足: 'あし', 村: 'むら', 隊長: 'たいちょう', 大: 'おお', 大工: 'だいく',
   大臣: 'だいじん', 大人: 'おとな', 大麦: 'おおむぎ', 大雨: 'おおあめ', 男: 'おとこ', 知: 'し', 地: 'ち', 中: 'なか', 朝日: 'あさひ', 町: 'まち',
@@ -670,6 +670,24 @@ const fadeIn = (d = .45) => animate(d, t => G.fade = 1 - t);
 async function flash(d = 1.2, a = .85) { await animate(d, t => { G.flash = Math.sin(Math.PI * t) * a; }); G.flash = 0; }
 
 /* ========== ステータス ========== */
+/* スマホでは、上の じょうほう・がめん・やじるしが スクロール しないで 1つの 画面に おさまるように、
+   のこりの 高さに あわせて ゲーム画面を すこし 小さく する（たてよこの わりあいは そのまま） */
+function fitScreen() {
+  const scr = $('screen'), game = $('game'), pad = $('pad');
+  if (!scr || !game || !pad) return;
+  if (getComputedStyle(pad).display === 'none') { if (scr.style.width) scr.style.width = ''; return; } // パソコンは そのまま
+  const gs = getComputedStyle(game), full = game.clientWidth - parseFloat(gs.paddingLeft) - parseFloat(gs.paddingRight);
+  const w = scr.offsetWidth, h = scr.offsetHeight;
+  if (!w || !h || !full) return;
+  const ratio = h / w, vh = (window.visualViewport && visualViewport.height) || innerHeight;
+  const bottom = game.getBoundingClientRect().bottom + scrollY, other = bottom - h;
+  const want = Math.max(140, Math.min(full * ratio, vh - other));
+  const nw = Math.min(full, Math.floor(want / ratio));
+  if (Math.abs(nw - w) >= 1) scr.style.width = nw >= full ? '' : nw + 'px';
+}
+['resize', 'orientationchange'].forEach(e => addEventListener(e, () => setTimeout(fitScreen, 60)));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(fitScreen, 60));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitScreen);
 function updateStatus() {
   const s = G.save, st = stats(s);
   s.hp = Math.min(s.hp, st.hp); s.mp = Math.min(s.mp, st.mp);
@@ -683,6 +701,7 @@ function updateStatus() {
   statusEl.innerHTML = `<span>${esc(s.name)}${condTag(s)}</span><span>Lv ${s.lv}</span><span class="hp${low}">HP ${s.hp}/${st.hp}</span><span class="mp">しんこう ${s.mp}/${st.mp}</span><span class="gold">${s.gold} デナリ</span>` +
     (team ? `<span class="team">${team}</span>` : '');
   statusEl.classList.toggle('hidden', G.scene === 'title' || G.scene === 'cut' || G.scene === 'black');
+  fitScreen();
 }
 /* じょうたいいじょう（どく・まひ）：てきの わざで かかる。きょうかいで お金を はらうと なおる。
    どく：たたかいでは じぶんの ばんに ダメージ、あるくと HPが 1ずつ へる（1より 下には ならない）
