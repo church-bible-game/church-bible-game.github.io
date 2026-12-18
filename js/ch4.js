@@ -71,6 +71,8 @@ const enemies = {
                    moves: [{ name: '「1ぴきぐらい いいさ」', mul: 1.4 }, { name: 'つめたい なみ', mul: 1.1, st: 'para', p: .3 }, { name: 'あきらめの うた', mul: .7, mp: 6 }] },
   c4_revengeBig: { name: 'しかえしの 大モヤモヤ', img: 'baal', form: 'demon', kind: 'anger', L: 21, big: true, hpMul: 4.4, atkMul: 1.08, expMul: 2.6, goldMul: 3.2, col: ['#3a0a04', '#c0401a', '#ffc070'],
                    moves: [{ name: '天からの 火（にせもの）', mul: 1.5 }, { name: 'いかりの ほのお', mul: 1.2, st: 'poison', p: .45 }, { name: 'ゆるさないぞ', mul: 1.1, st: 'para', p: .3 }] },
+  c4_grabBig:    { name: 'うばいとりの 大モヤモヤ', img: 'leopard', form: 'demon', kind: 'greed', L: 23, big: true, hpMul: 4.4, atkMul: 1.06, expMul: 2.7, goldMul: 3.2, col: ['#2a1a04', '#a8781a', '#ffe090'],
+                  moves: [{ name: 'とびかかり', mul: 1.4 }, { name: '4つの あたまで かみつく', mul: 1.2, st: 'poison', p: .4 }, { name: 'ぜんぶ よこせ', mul: 1.1, st: 'para', p: .3 }] },
   c4_og:         { name: 'バシャンの 王 オグ', img: 'og', form: 'golem', trial: true, kind: 'anger', L: 22, big: true, hpMul: 4.6, atkMul: 1.06, expMul: 2.8, goldMul: 3, col: ['#2a2a2a', '#6a6a6a', '#d8d8d8'],
                    moves: [{ name: 'てつの こぶし', mul: 1.4 }, { name: 'じひびき', mul: 1.1, st: 'para', p: .35 }, { name: 'てつの ベッドで おしつぶし', mul: 1.6 }],
                    trialWin: ['オグ「……ぬう。ちいさき 者よ、\nおまえの ちからは おまえの ものでは ないな。」', 'オグ「その うしろの おかた……神の 子か。\nみとめよう。とおるが よい。」', 'オグは みちを あけて くれた！'] },
@@ -959,6 +961,33 @@ maps.je_homeH = R.makeRoom('home', { id: 'je_homeH', name: 'ラハブの いえ�
   npcs: [people('jHomeH', 2, 2, 'woman', ['女の 人「むかし この 町に ラハブと いう 人が いて、\nまどから あかい ひもを たらしたんですって。」\n（ヨシュア記 2:18）', '女の 人「その 人は、ダビデ王や イエスさまの\nごせんぞさまに なったのよ。」\n（マタイ 1:5）'])] });
 
 /* ---------- エルサレムへの のぼりざか ---------- */
+// エリコから エルサレムへの けわしい のぼりざか（シューティング）。かつまで のぼりざかには 入れない
+async function climbShooter() {
+  await say([
+    'エリコを でると、あれた いわやまの のぼりざかに なった。',
+    'ページくん「エリコから エルサレムまでは、\nずうっと 上りの けわしい いわやまの みちだよ。」',
+    'ページくん「……まって！ 上から なにか くる！\nごうとうの ような 大モヤモヤの けはいだ！」',
+  ]);
+  const r = await R.shooter('c4_grabBig', {
+    minion: 'c4_thirst', lambs: 3, bg: 'slope', bgm: 'battle',
+    pick: { name: '水の かわぶくろ', short: '水', verb: 'ひろった', tip: 'ひろう', sprite: 'water', fall: true },
+    intro: [
+      'ページくん「あつくて のどが からからだ……。\nさかの とちゅうに おちて いる 水の かわぶくろを\n3つ ひろって、上まで のぼろう！」',
+      'ページくん「上に『！』が でたら、いわが ころがって くるよ。\nひかりでは こわせないから、よこに よけてね！」',
+      'ページくん「←↑↓→で うごこう（スマホは 画面を なぞっても いいよ）。\nあぶない ときは『けってい』で いのろう！」',
+    ],
+  });
+  if (r !== 'win') {
+    await say('ページくん「じゅんびが できたら、また のぼろう！」');
+    return gotoMap('jericho', 28, 7, 'left');
+  }
+  set('c4_roadIn');
+  await say([
+    'ページくん「のぼりきった！ ここからは すこし\nなだらかな みちだ。」',
+    'ページくん「この みちは……イエスさまが おはなし した\n『よい サマリアじん』の みち だよ！」',
+    'ページくん「あっ！ みちばたに だれか たおれて いる！」',
+  ]);
+}
 maps.jroad = {
   name: 'エルサレムへの のぼりざか', bgm: 'wild', bbg: 'wild',
   src: [
@@ -1006,8 +1035,7 @@ maps.jroad = {
   onEnter: async () => {
     const f = F();
     if (f.c4_roadIn) return;
-    set('c4_roadIn');
-    await say(['エリコを でると、あれた いわやまの のぼりざかに なった。', 'ページくん「この みちは……イエスさまが おはなし した\n『よい サマリアじん』の みち だよ！」', 'ページくん「あっ！ みちばたに だれか たおれて いる！」']);
+    return climbShooter();
   },
 };
 async function woundedTalk() {

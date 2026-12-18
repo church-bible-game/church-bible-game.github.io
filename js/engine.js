@@ -3364,6 +3364,9 @@ async function shooter(key, opt = {}) {
   // ライフは どの むずかしさでも 5。やさしい・ふつうは たまを おそく・すくなく、ボスの HPを ひくく、いのりを おおく する
   const K = { gentle: { hearts: 5, spd: .5, hp: 50, rate: 1.75, bombs: 4, inv: 2.4, hitR: 1.2, ring: false, gap: 2, drop: .3 }, easy: { hearts: 5, spd: .68, hp: 72, rate: 1.3, bombs: 3, inv: 2, hitR: 1.8, ring: true, gap: 1, drop: .2 }, hard: { hearts: 5, spd: 1.1, hp: 120, rate: .8, bombs: 2, inv: 1.6, hitR: 2.5, ring: true, gap: 1, drop: .12 } }[diff] || { hearts: 5, spd: .68, hp: 72, rate: 1.3, bombs: 3, inv: 2, hitR: 1.8, ring: true, gap: 1, drop: .2 };
   const needLambs = opt.lambs || 3;
+  // ひろう もの（ふつうは 子ひつじ。opt.pick で かえられる）と せいけい（opt.bg：'valley' たに／'slope' けわしい のぼりざか）
+  const PK = Object.assign({ name: '子ひつじ', verb: 'たすけた', sprite: 'sheep', fall: false }, opt.pick || {});
+  const SLOPE = opt.bg === 'slope';
   const prevScene = G.scene;
   const bossImg = D.img ? Object.assign(new Image(), { className: 'foeimg shootimg', alt: '', src: `img/bosses/${D.img}.jpg` }) : null;
   const team = (s.active || []).filter(id => s.team[id] && s.team[id].hp > 0 && DISCIPLES[id]);
@@ -3375,7 +3378,7 @@ async function shooter(key, opt = {}) {
   const make = () => ({
     hx: W / 2, hy: H - 24, hearts: K.hearts, inv: 0, fireCd: 0, power: 0, bombs: K.bombs, bombFx: 0, saved: 0,
     shots: [], eb: [], foes: [], lambs: [], items: [], parts: [], trail: [], scroll: 0,
-    spawnCd: 1.2, lambCd: 2.5, t: 0, state: 'wait', count: 3, goal: null,
+    spawnCd: 1.2, lambCd: 2.5, rockCd: 4, rocks: [], t: 0, state: 'wait', count: 3, goal: null,
     boss: { on: false, x: W / 2, y: -40, hp: K.hp, max: K.hp, t: 0, pat: 0, patCd: 2, hit: 0, fade: 0, rage: false },
   });
   let S;
@@ -3393,6 +3396,7 @@ async function shooter(key, opt = {}) {
     S.bombs--; S.bombFx = 1; sfx.light(); G.flash = .7;
     S.eb.forEach(b => burst(b.x, b.y, '#fff6c0', 2)); S.eb = [];
     S.foes.forEach(f => { burst(f.x, f.y, '#fff6c0'); }); S.foes = [];
+    S.rocks.forEach(r => burst(r.x, r.y, '#fff6c0', 4)); S.rocks = [];
     if (B().on) { B().hp -= 6; B().hit = .3; }
   };
   const shootLine = text => { S.line = text; S.lineT = 2.6; };
@@ -3401,7 +3405,7 @@ async function shooter(key, opt = {}) {
   const matePos = i => { const p = S.trail[Math.min(S.trail.length - 1, 5 + i * 3)] || [S.hx, S.hy], o = MATE[i % 3]; return [Math.max(6, Math.min(W - 6, p[0] + o[0])), Math.min(H - 4, p[1] + o[1])]; };
 
   const update = dt => {
-    S.t += dt; S.scroll += dt * 30;
+    S.t += dt; S.scroll += dt * (SLOPE ? 44 : 30);
     if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 1.8); // ひかりは すぐに きえる
     S.parts = S.parts.filter(p => (p.t -= dt) > 0); S.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; });
     if (S.lineT > 0) S.lineT -= dt;
@@ -3445,23 +3449,34 @@ async function shooter(key, opt = {}) {
       if (f.shot <= 0 && f.y > 0 && f.y < H * .6) { f.shot = 2.2 * K.rate + Math.random(); ebullet(f.x, f.y + 4, Math.atan2(S.hy - f.y, S.hx - f.x), 55, 2.2, '#c0e0d8'); }
       if (near(f, { x: S.hx, y: S.hy }, 9)) { f.hp = 0; hurt(); }
     });
-    // まいごの 子ひつじ（よこに あるいて くる）
+    // ひろう もの（子ひつじは よこに あるく。fall の ものは 上から ながれて くる）
     S.lambCd -= dt;
     if (S.lambCd <= 0 && S.lambs.length < 2) {
       S.lambCd = B().on ? 7 : 3.2;
-      const fromL = Math.random() < .5;
-      S.lambs.push({ x: fromL ? -10 : W + 10, y: H * .5 + Math.random() * (H * .42), vx: (fromL ? 1 : -1) * (22 + Math.random() * 10), t: 0 });
+      if (PK.fall) S.lambs.push({ x: 24 + Math.random() * (W - 48), y: -10, vx: 0, vy: 26 + Math.random() * 8, t: 0 });
+      else { const fromL = Math.random() < .5; S.lambs.push({ x: fromL ? -10 : W + 10, y: H * .5 + Math.random() * (H * .42), vx: (fromL ? 1 : -1) * (22 + Math.random() * 10), vy: 0, t: 0 }); }
     }
     S.lambs.forEach(l => {
-      l.t += dt; l.x += l.vx * dt;
+      l.t += dt; l.x += l.vx * dt; l.y += l.vy * dt;
       if (near(l, { x: S.hx, y: S.hy }, 11)) {
         l.gone = true; S.saved++; sfx.item(); burst(l.x, l.y, '#ffffff', 10);
-        if (B().on) { if (S.hearts < K.hearts) { S.hearts++; shootLine('子ひつじを たすけた！ ハートが 1つ もどった！'); } else shootLine('子ひつじを たすけた！'); }
-        else if (S.saved < needLambs) shootLine(`子ひつじを たすけた！（${S.saved}/${needLambs}）`);
+        if (B().on) { if (S.hearts < K.hearts) { S.hearts++; shootLine(`${PK.name}を ${PK.verb}！ ハートが 1つ もどった！`); } else shootLine(`${PK.name}を ${PK.verb}！`); }
+        else if (S.saved < needLambs) shootLine(`${PK.name}を ${PK.verb}！（${S.saved}/${needLambs}）`);
         if (!B().on && S.saved >= needLambs) { B().on = true; B().y = -40; G.shake = 1.2; sfx.roar(); shootLine(`${D.name}が あらわれた！`); playBgm('bigfight'); }
       }
     });
-    S.lambs = S.lambs.filter(l => !l.gone && l.x > -20 && l.x < W + 20);
+    S.lambs = S.lambs.filter(l => !l.gone && l.x > -20 && l.x < W + 20 && l.y < H + 12);
+    // のぼりざか：上から いわが ころがって くる（まえに「！」で しらせる。ひかりでは こわせない。いのりで けせる）
+    if (SLOPE) {
+      S.rockCd -= dt;
+      if (S.rockCd <= 0) { S.rockCd = (B().on ? 5.5 : 3.4) * K.rate + Math.random() * 1.5; S.rocks.push({ x: 20 + Math.random() * (W - 40), y: -14, warn: 1, vy: 0, rot: 0, r: 7 }); }
+      S.rocks.forEach(r => {
+        if (r.warn > 0) { r.warn -= dt; if (r.warn <= 0) { r.vy = 70 * K.spd + 20; sfx.bump(); } return; }
+        r.y += r.vy * dt; r.vy += 30 * dt; r.x += Math.sin(r.y * .08) * 12 * dt; r.rot += dt * 6;
+        if (near(r, { x: S.hx, y: S.hy }, r.r + K.hitR)) { r.gone = true; burst(r.x, r.y, '#a8885a', 10); hurt(); }
+      });
+      S.rocks = S.rocks.filter(r => !r.gone && r.y < H + 16);
+    }
     // ひかりの まきもの
     S.items.forEach(it => { it.y += 30 * dt; it.t = (it.t || 0) + dt; if (near(it, { x: S.hx, y: S.hy }, 11)) { it.gone = true; S.power = 9; sfx.good(); shootLine('ひかりの まきもの！ 3ほうこうに ひかりが でる！'); } });
     S.items = S.items.filter(it => !it.gone && it.y < H + 10);
@@ -3493,27 +3508,79 @@ async function shooter(key, opt = {}) {
     S.foes = S.foes.filter(f => f.hp > 0 && f.y < H + 12);
     S.eb.forEach(e => { e.x += e.vx * dt; e.y += e.vy * dt; if (near(e, { x: S.hx, y: S.hy }, e.r + K.hitR)) { e.gone = true; hurt(); } });
     S.eb = S.eb.filter(e => !e.gone && e.y < H + 8 && e.y > -10 && e.x > -10 && e.x < W + 10);
-    if (b.on && b.hp <= 0 && S.state === 'play') { b.hp = 0; S.state = 'win'; S.endT = 2.2; S.eb = []; S.foes = []; sfx.win(); G.flash = .8; }
+    if (b.on && b.hp <= 0 && S.state === 'play') { b.hp = 0; S.state = 'win'; S.endT = 2.2; S.eb = []; S.foes = []; S.rocks = []; sfx.win(); G.flash = .8; }
   };
 
   const heart = (x, y, on) => {
     ctx.fillStyle = on ? '#ff5a6a' : '#4a3a48';
     ctx.fillRect(x + 1, y, 2, 1); ctx.fillRect(x + 4, y, 2, 1); ctx.fillRect(x, y + 1, 7, 2); ctx.fillRect(x + 1, y + 3, 5, 1); ctx.fillRect(x + 2, y + 4, 3, 1); ctx.fillRect(x + 3, y + 5, 1, 1);
   };
-  const draw = () => {
-    // たにの けしき（下へ ながれる）
-    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0a1a22'); g.addColorStop(1, '#1a3038');
+  // けわしい のぼりざか（いわやまの あいだを、ジグザグの さかみちが 上へ 上へと つづく）
+  const drawSlope = () => {
+    const sc = S.scroll, g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#b08a58'); g.addColorStop(1, '#5a4026');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#2a4048';
-    for (let i = 0; i < 14; i++) { const y = ((i * 37 + S.scroll) % (H + 20)) - 10, x = (i * 71) % W; ctx.fillRect(x, y, 3 + (i % 3) * 2, 2); }
-    ctx.fillStyle = '#3a3a34';
-    for (let i = 0; i < 12; i++) { const y = ((i * 29 + S.scroll * 1.6) % (H + 30)) - 15; ctx.fillRect(0, y, 8 + (i % 4) * 3, 14); ctx.fillRect(W - 8 - ((i + 2) % 4) * 3, (y + 60) % (H + 30) - 15, 8 + ((i + 2) % 4) * 3, 14); }
+    // ななめの ちそう（しまもよう）
+    ctx.fillStyle = 'rgba(60,40,20,.25)';
+    for (let i = 0; i < 9; i++) { const y0 = ((i * 31 + sc * .8) % (H + 60)) - 40; ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(W, y0 - 34); ctx.lineTo(W, y0 - 30); ctx.lineTo(0, y0 + 4); ctx.fill(); }
+    for (let y = 0; y < H; y += 3) {
+      const v = y - sc, k = 1 - y / H * .35;
+      // ジグザグの さかみち と きざんだ だんだん
+      const pc = W / 2 + Math.sin(v * .022) * 46 + Math.sin(v * .061) * 8, pw = 30 + Math.sin(v * .05) * 4;
+      ctx.fillStyle = `rgb(${Math.round(206 * k)},${Math.round(172 * k)},${Math.round(112 * k)})`; ctx.fillRect(pc - pw / 2, y, pw, 3);
+      ctx.fillStyle = 'rgba(70,46,22,.5)'; ctx.fillRect(pc - pw / 2 - 2, y, 2, 3); ctx.fillRect(pc + pw / 2, y, 2, 3);
+      if (((y - sc % 12) % 12 + 12) % 12 < 3) { ctx.fillStyle = 'rgba(90,60,30,.45)'; ctx.fillRect(pc - pw / 2, y, pw, 1); }
+      // 左右の いわかべ（ごつごつ）
+      const wl = 30 + Math.sin(v * .035) * 13 + Math.sin(v * .11) * 6, wr = 30 + Math.sin(v * .031 + 2) * 13 + Math.sin(v * .13 + 1) * 6;
+      ctx.fillStyle = `rgb(${Math.round(96 * k)},${Math.round(70 * k)},${Math.round(44 * k)})`; ctx.fillRect(0, y, wl, 3); ctx.fillRect(W - wr, y, wr, 3);
+      ctx.fillStyle = 'rgba(190,150,100,.55)'; ctx.fillRect(wl - 3, y, 3, 3);
+      ctx.fillStyle = 'rgba(30,20,10,.45)'; ctx.fillRect(W - wr, y, 3, 3);
+    }
+    // こいし と かれくさ
+    for (let i = 0; i < 18; i++) { const y = ((i * 41 + sc) % (H + 10)) - 5, x = 34 + ((i * 89) % (W - 68)); ctx.fillStyle = i % 3 ? 'rgba(80,56,30,.7)' : 'rgba(120,130,60,.7)'; ctx.fillRect(x, y, i % 3 ? 3 : 2, 2); }
+    // 上の ほうは かすんで、まだまだ たかい
+    const hz = ctx.createLinearGradient(0, 0, 0, 30); hz.addColorStop(0, 'rgba(240,220,170,.55)'); hz.addColorStop(1, 'rgba(240,220,170,0)');
+    ctx.fillStyle = hz; ctx.fillRect(0, 0, W, 30);
+  };
+  const draw = () => {
+    if (SLOPE) drawSlope();
+    else {
+      // たにの けしき（下へ ながれる）
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0a1a22'); g.addColorStop(1, '#1a3038');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#2a4048';
+      for (let i = 0; i < 14; i++) { const y = ((i * 37 + S.scroll) % (H + 20)) - 10, x = (i * 71) % W; ctx.fillRect(x, y, 3 + (i % 3) * 2, 2); }
+      ctx.fillStyle = '#3a3a34';
+      for (let i = 0; i < 12; i++) { const y = ((i * 29 + S.scroll * 1.6) % (H + 30)) - 15; ctx.fillRect(0, y, 8 + (i % 4) * 3, 14); ctx.fillRect(W - 8 - ((i + 2) % 4) * 3, (y + 60) % (H + 30) - 15, 8 + ((i + 2) % 4) * 3, 14); }
+    }
+    // ころがる いわ（「！」の しらせ → ごろごろ）
+    S.rocks.forEach(r => {
+      if (r.warn > 0) { if (Math.floor(r.warn * 8) % 2) { ctx.fillStyle = '#ff5a3a'; ctx.font = '10px DotGothic16, monospace'; ctx.textAlign = 'center'; ctx.fillText('！', r.x, 12); ctx.textAlign = 'left'; } return; }
+      ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot);
+      ctx.fillStyle = '#3a2814'; ctx.beginPath(); ctx.arc(0, 0, r.r + 1, 0, 7); ctx.fill();
+      ctx.fillStyle = '#8a6a42'; ctx.beginPath(); ctx.arc(0, 0, r.r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#b8945e'; ctx.fillRect(-4, -4, 3, 3); ctx.fillStyle = '#5a4026'; ctx.fillRect(1, 1, 4, 2);
+      ctx.restore();
+    });
     // ボス（え が ない ときは キャンバスに かく）
     const b = B();
     if (b.on && !bossImg) { ctx.save(); ctx.globalAlpha = b.fade; ctx.translate(b.x, b.y); ctx.scale(.35, .35); drawForm(Object.assign({}, D, { fade: b.fade }), G.t); ctx.restore(); }
-    if (b.on) glow(b.x, b.y, 46, 'rgba(120,240,220,A)', .18 * b.fade);
+    if (b.on && SLOPE) { // あかるい いわやまでは、ボスの まわりに くろい もやを かけて え に なじませる
+      const mg = ctx.createRadialGradient(b.x, b.y - 6, 8, b.x, b.y - 6, 70);
+      mg.addColorStop(0, `rgba(14,8,20,${.85 * b.fade})`); mg.addColorStop(.6, `rgba(14,8,20,${.5 * b.fade})`); mg.addColorStop(1, 'rgba(14,8,20,0)');
+      ctx.fillStyle = mg; ctx.fillRect(b.x - 70, b.y - 76, 140, 140);
+    }
+    if (b.on) glow(b.x, b.y, 46, SLOPE ? 'rgba(255,200,90,A)' : 'rgba(120,240,220,A)', .18 * b.fade);
     // 子ひつじ
-    S.lambs.forEach(l => { glow(l.x, l.y, 12, 'rgba(255,255,230,A)', .35 + .15 * Math.sin(G.t * 6)); drawPerson(l.x - 8, l.y - 9, l.vx < 0 ? 'left' : 'right', Math.floor(l.t * 6) % 2, 'sheep'); });
+    S.lambs.forEach(l => {
+      glow(l.x, l.y, 12, 'rgba(255,255,230,A)', .35 + .15 * Math.sin(G.t * 6));
+      if (PK.sprite === 'water') { // 水の かわぶくろ
+        const bob = Math.sin(l.t * 5) * 1.5;
+        ctx.fillStyle = '#2a1a0a'; ctx.fillRect(l.x - 5, l.y - 4 + bob, 10, 9); ctx.fillRect(l.x - 2, l.y - 7 + bob, 4, 3);
+        ctx.fillStyle = '#9a6a3a'; ctx.fillRect(l.x - 4, l.y - 3 + bob, 8, 7); ctx.fillStyle = '#c08a4a'; ctx.fillRect(l.x - 3, l.y - 2 + bob, 3, 3);
+        ctx.fillStyle = '#7ad0ff'; ctx.fillRect(l.x - 1, l.y - 6 + bob, 2, 2);
+      } else drawPerson(l.x - 8, l.y - 9, l.vx < 0 ? 'left' : 'right', Math.floor(l.t * 6) % 2, PK.sprite);
+    });
     // まきもの
     S.items.forEach(it => { glow(it.x, it.y, 10, 'rgba(255,230,120,A)', .6); ctx.fillStyle = '#141420'; ctx.fillRect(it.x - 5, it.y - 3, 10, 7); ctx.fillStyle = '#f4e8c0'; ctx.fillRect(it.x - 4, it.y - 2, 8, 5); ctx.fillStyle = '#c08a4a'; ctx.fillRect(it.x - 5, it.y - 3, 2, 7); ctx.fillRect(it.x + 3, it.y - 3, 2, 7); });
     // ざこ
@@ -3537,7 +3604,7 @@ async function shooter(key, opt = {}) {
     for (let i = 0; i < K.hearts; i++) heart(4 + i * 9, 4, i < S.hearts);
     ctx.font = '8px DotGothic16, monospace'; ctx.fillStyle = '#fff'; ctx.textAlign = 'right';
     ctx.fillText(`いのり ×${S.bombs}`, W - 4, 10);
-    if (!b.on) ctx.fillText(`子ひつじ ${Math.min(S.saved, needLambs)}/${needLambs}`, W - 4, 20);
+    if (!b.on) ctx.fillText(`${PK.short || PK.name} ${Math.min(S.saved, needLambs)}/${needLambs}`, W - 4, 20);
     ctx.textAlign = 'left';
     if (S.power > 0) { ctx.fillStyle = '#ffe080'; ctx.fillText('ひかり ×3', 4, 20); }
     if (b.on) { const w = 120, x = (W - w) / 2; ctx.fillStyle = '#141420'; ctx.fillRect(x - 1, H - 7, w + 2, 5); ctx.fillStyle = b.rage ? '#ff7a5a' : '#6ad0c0'; ctx.fillRect(x, H - 6, w * Math.max(0, b.hp) / b.max, 3); }
@@ -3572,7 +3639,7 @@ async function shooter(key, opt = {}) {
     const r = await new Promise(res => { S.done = res; });
     if (r === 'win') { result = 'win'; break; }
     G.mode = 'none';
-    await say(['ページくん「おしい！ あと すこし！」', 'ページくん「子ひつじを たすけると ハートが もどるよ。\nあぶない ときは『けってい』で いのろう！」']);
+    await say(['ページくん「おしい！ あと すこし！」', `ページくん「${PK.name}を ${PK.tip || 'たすける'}と ハートが もどるよ。\nあぶない ときは『けってい』で いのろう！」`].concat(SLOPE ? ['ページくん「上に「！」が でたら、いわが ころがって くるよ。\nよこに よけよう！」'] : []));
     const c = await choose(['もう いちど', 'あとで']);
     if (c !== 0) { result = 'quit'; break; }
     await fadeOut(.2);
