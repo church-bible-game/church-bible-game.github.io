@@ -2960,8 +2960,15 @@ const DIFF_DESC = [
 ];
 async function chooseDiff(canBack) {
   const opts = ['やさしい', 'ふつう', 'むずかしい', 'もっと むずかしい'].concat(canBack ? ['もどる'] : []);
-  const now = Math.max(0, DIFF_KEYS.indexOf(G.save.diff));
-  const i = await choose(opts, { title: canBack ? `いまの むずかしさ：${opts[now]}` : 'むずかしさを えらんでね', cls: 'wide', start: now, desc: k => DIFF_DESC[k] || 'もどる' });
+  let start = Math.max(0, DIFF_KEYS.indexOf(G.save.diff)), i;
+  for (;;) {
+    i = await choose(opts, { title: canBack ? `いまの むずかしさ：${opts[start]}` : 'むずかしさを えらんでね', cls: 'wide', start, desc: k => DIFF_DESC[k] || 'もどる' });
+    if (i > 3 || canBack) break;
+    // さいしょに えらぶ ときは、まちがえて おして いないか「はい・いいえ」で たしかめる
+    const ok = await choose(['はい', 'いいえ'], { cls: 'center', title: `むずかしさは「${opts[i]}」で いい？` });
+    if (ok === 0) break;
+    start = i; // いいえ → えらびなおし（いま えらんだ ところから）
+  }
   if (i > 3) return;
   G.save.diff = DIFF_KEYS[i];
   if (G.save.diff === 'gentle') clearConds(); // やさしい では どく・まひに ならない
