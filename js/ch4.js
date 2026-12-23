@@ -1245,11 +1245,10 @@ async function tombEvent() {
   if (c === 1) await say(['ページくん「……ぼくも こわい。でも、\nイエスさまが いるから だいじょうぶ。」', '{name}は ペテロたちと いっしょに いしに 手を かけた。']);
   else await say('{name}は ペテロたちと いっしょに いしに 手を かけた。');
   G.c4stone = 0; G.c4laz = 0;
-  await R.bigArt(['jesus', 'thomas'], 'ラザロ、出て きなさい');
-  await cut(drawLazarus);
+  await cut(drawLazArt);
   playBgm('sorrow');
   sfx.door(); R.shake(.6);
-  await R.animate(2.2, t => { G.c4stone = t; });
+  await R.animate(3, t => { G.c4stone = t; });
   await say([
     'ゴロゴロ……。いしが とりのけられた。',
     'イエスさまは 目を あげて 言われた。',
@@ -1260,7 +1259,7 @@ async function tombEvent() {
   sfx.light(); await flash(1, .8);
   await say('イエスさま「ラザロ、出て きなさい！」\n（ヨハネ 11:43）');
   playBgm('hope');
-  await R.animate(3, t => { G.c4laz = t; });
+  await R.animate(4.5, t => { G.c4laz = t; });
   sfx.fanfare();
   await say([
     'すると、しんで いた 人が 出て きた！\n手と 足を ぬので まかれ、かおは きれで\nつつまれた まま だった。\n（ヨハネ 11:44）',
@@ -1481,7 +1480,80 @@ function drawZacchaeus(c) {
   figure(c, 88, 170, 1.08, Object.assign({}, ART.jesus, { pose: z > 0 ? 'command' : 'open', turn: .6, halo: z }));
   if (z > .5) { c.strokeStyle = `rgba(255,240,180,${(z - .5) * 1.2})`; c.lineWidth = 1; c.setLineDash([2, 3]); c.beginPath(); c.moveTo(96, 112); c.quadraticCurveTo(112, 80, 124, 74); c.stroke(); c.setLineDash([]); }
 }
-// ラザロ、出て きなさい（ヨハネ 11）
+/* ラザロ、出て きなさい（ユーザーの 絵 img/scenes/lazarus.jpg を そのまま つかって うごかす）
+   G.c4stone：0＝なく 女の人たちと イエスさま → 1＝おはかへ 手を のばす イエスさま（いしが とりのけられる）
+   G.c4laz：0＝おはかの 中は まっくら → 0.6＝ひかりの 中から ラザロが 出て くる → 1＝みんなが うつる ぜんたい */
+const LAZ_IMG = new Image(); LAZ_IMG.src = 'img/scenes/lazarus.jpg';
+const LM = { w: 806, h: 1079, jFace: [293, 267], jHand: [467, 244], jHand2: [348, 511], lFace: [619, 304], lBody: [615, 500],
+  tomb: [640, 520], stone: [756, 790], sun: [110, 150], sky: [[60, 90], [200, 150], [330, 60]],
+  women: [[44, 326], [104, 348], [122, 533], [156, 711], [160, 330]], wraps: [[511, 572], [689, 520], [585, 790], [640, 800]] };
+const LSP = Array.from({ length: 70 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawLazArt(c) {
+  if (!LAZ_IMG.complete || !LAZ_IMG.naturalWidth) return drawLazarus(c);
+  const t = G.t, ez = p => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
+  const st = Math.min(1, G.c4stone || 0), lz = Math.min(1, G.c4laz || 0);
+  const p1 = ez(st), p2 = ez(Math.min(1, lz / .6)), p3 = ez(Math.max(0, (lz - .6) / .4));
+  // カメラ：なく 人たちと イエスさま → おはかへ のびる 手 → 出て くる ラザロ → ぜんたい
+  const k0 = [210, 235, 470], k1 = [470, 190, 520], k2 = [615, 250, 420], k3 = [403, 380, 806];
+  const lp = i => lerp(lerp(lerp(k0[i], k1[i], p1), k2[i], p2), k3[i], p3);
+  let cx = lp(0), cy = lp(1), vw = lp(2) * (1 - .012 * Math.sin(t * .45));
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(LM.w - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(LM.h - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(LAZ_IMG, 0, 0, LM.w, LM.h);
+  const rad = (x, y, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  const pulse = .85 + .15 * Math.sin(t * 2);
+  // おはかの 中は まだ まっくら（ラザロは 見えない）→ よばれると やみが はれて いく
+  const dark = .98 * (1 - p2);
+  if (dark > 0) {
+    c.save(); c.translate(LM.tomb[0] + 5, LM.tomb[1] - 10); c.scale(1.2, 2.2);
+    const g = c.createRadialGradient(0, 0, 10, 0, 0, 175);
+    g.addColorStop(0, `rgba(8,5,3,${dark})`); g.addColorStop(.78, `rgba(8,5,3,${dark * .96})`); g.addColorStop(1, 'rgba(8,5,3,0)');
+    c.fillStyle = g; c.fillRect(-175, -175, 350, 350); c.restore();
+  }
+  c.globalCompositeOperation = 'lighter';
+  // ゆうやけの そら（ゆらゆら）
+  rad(LM.sun[0], LM.sun[1], 160, '255,215,150', .14 + .05 * Math.sin(t * .6));
+  LM.sky.forEach(([x, y], i) => rad(x + Math.sin(t * .3 + i) * 10, y, 70, '255,225,180', .06 + .04 * Math.sin(t * .9 + i * 2)));
+  // イエスさまの かおと、おはかへ のばした 手
+  rad(LM.jFace[0], LM.jFace[1], 80, '255,240,205', (.1 + .1 * p1 + .08 * p2) * pulse);
+  rad(LM.jHand[0], LM.jHand[1], 30 + 50 * p1, '255,245,215', (.08 + .45 * p1) * pulse * (1 - .5 * p3));
+  rad(LM.jHand2[0], LM.jHand2[1], 36, '255,240,210', .1 * pulse);
+  // 手から おはかへ ながれる ひかり（いのちの ことば）
+  if (lz > 0) {
+    const a = Math.min(1, lz * 3) * (1 - .6 * p3);
+    for (let i = 0; i < 14; i++) { const q = (t * .55 + i / 14) % 1, x = lerp(LM.jHand[0], LM.lFace[0], q), y = lerp(LM.jHand[1], LM.lFace[1] + 40, q) - Math.sin(q * Math.PI) * 40;
+      c.fillStyle = `rgba(255,248,215,${.6 * a * Math.sin(q * Math.PI)})`; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); }
+  }
+  // おはかの おくから ひかりが さして、ラザロが あらわれる
+  rad(LM.tomb[0] + 40, LM.tomb[1] - 120, 120 + 140 * p2, '255,245,215', .35 * p2 * pulse * (1 - .4 * p3));
+  rad(LM.lBody[0], LM.lBody[1], 150 + 40 * p3, '255,238,200', .22 * p2 * pulse);
+  rad(LM.lFace[0], LM.lFace[1], 45 + 25 * p2, '255,240,210', .3 * p2 * pulse);
+  // いのちの きらきら（ラザロの まわりを のぼる）
+  if (p2 > 0) for (let i = 0; i < 26; i++) { const p = LSP[i], q = (t * (.3 + .3 * p.b) + p.a) % 1, x = LM.lBody[0] + (p.c - .5) * 240, y = LM.lBody[1] + 300 - q * 520;
+    const a = .7 * p2 * Math.sin(q * Math.PI); if (a > 0) { c.fillStyle = `rgba(255,248,210,${a})`; c.fillRect(x - 1.5, y - 1.5, 3, 3); } }
+  // よろこぶ 女の人たち
+  LM.women.forEach(([x, y], i) => rad(x, y, 46, '255,232,195', (.04 + .16 * p3) * (.7 + .3 * Math.sin(t * 2 + i))));
+  // ただよう ひかりの つぶ
+  for (let i = 0; i < 24; i++) { const p = LSP[i + 30], y = LM.h - ((p.a * LM.h + t * (8 + 10 * p.b)) % LM.h), x = (p.c * LM.w + Math.sin(t * .6 + i) * 16) % LM.w;
+    const a = .26 * Math.max(0, Math.sin(t * 1.5 + p.b * 11)); if (a > 0) { c.fillStyle = `rgba(255,236,185,${a})`; c.beginPath(); c.arc(x, y, 1.4 + p.c, 0, 7); c.fill(); } }
+  c.globalCompositeOperation = 'source-over';
+  // いしが うごく ときの すなぼこり
+  const dust = Math.sin(st * Math.PI);
+  if (dust > 0) for (let i = 0; i < 22; i++) { const p = LSP[i + 54 - (i > 15 ? 16 : 0)], q = (st * 1.6 + p.a) % 1, x = LM.stone[0] - 140 + p.c * 200 + q * 40, y = LM.stone[1] + 120 - q * 90 - p.b * 40;
+    c.fillStyle = `rgba(200,180,150,${.35 * dust * (1 - q)})`; c.beginPath(); c.arc(x, y, 3 + q * 8, 0, 7); c.fill(); }
+  // ほどけかけた ぬのの はし（かぜに ゆれる）
+  if (p2 > 0) LM.wraps.forEach(([x, y], i) => {
+    c.strokeStyle = `rgba(240,232,212,${.55 * p2})`; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y);
+    const w1 = Math.sin(t * 2.4 + i * 1.7) * 8, w2 = Math.sin(t * 2.4 + i * 1.7 + 1.2) * 12;
+    c.quadraticCurveTo(x + 6 + w1, y + 14, x + 2 + w2, y + 30); c.stroke();
+  });
+  c.restore();
+}
+// ラザロ、出て きなさい（ヨハネ 11）ドット絵の ばん（え が よみこめない とき）
 function drawLazarus(c) {
   const t = G.t, st = G.c4stone || 0, lz = G.c4laz || 0;
   let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#4a5a8a'); g.addColorStop(.6, '#c8a890'); g.addColorStop(1, '#8a7a6a');
@@ -1517,7 +1589,7 @@ function drawLazarus(c) {
   figure(c, 98, 170, 1.1, Object.assign({}, ART.jesus, { pose: st >= 1 ? 'command' : 'open', turn: .7, halo: lz }));
   if (lz > 0) for (let i = 0; i < 22; i++) { const p = (t * .35 + i / 22) % 1; c.fillStyle = `rgba(255,250,220,${(1 - p) * lz})`; c.fillRect(150 + Math.sin(i * 1.9) * 30 * p, 110 - p * 70, 1.2, 1.2); }
 }
-R.c4art = { drawBlessing, drawBlessingArt, drawZacchaeus, drawZacArt, drawLazarus }; // たしかめ よう
+R.c4art = { drawBlessing, drawBlessingArt, drawZacchaeus, drawZacArt, drawLazarus, drawLazArt }; // たしかめ よう
 
 /* ---------- BGM（オリジナル曲） ---------- */
 const tracks = {
