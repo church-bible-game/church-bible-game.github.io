@@ -74,6 +74,7 @@ function stats(s = G.save) {
   let atk = Math.round(5 + s.lv * 2.4) + (w.atk || 0), def = Math.round(1 + s.lv * 1.2) + (a.def || 0);
   let hp = 20 + s.lv * 6, mp = 4 + s.lv * 2, run = 0;
   s.gear.forEach(g => { const d = GEAR[g]; if (!d) return; atk += d.atk || 0; def += d.def || 0; hp += d.hp || 0; run += d.run || 0; });
+  atk += s.vAtk || 0; // おぼえる ことばを 3かい いえた ぶん
   return { atk, def, hp, mp, run };
 }
 /* ========== なかま（12弟子） ==========
@@ -583,10 +584,101 @@ function showCard(html) {
 $('cardOk').addEventListener('click', () => G.card && G.card());
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const verseHTML = v => `<div class="verse">${esc(v.text)}</div><div class="ref">（${esc(v.ref)}）</div>`;
+/* おぼえる ことば：「ふつう」「むずかしい」「もっと むずかしい」では、マイクで きいて 3かい いえたか しらべる。
+   3かい いえたら こうげき +1（s.vAtk）。いえなかったら レベルが 1 さがる。
+   はじめて おぼえる ことば だけ。マイクが つかえない とき（ことわった・ない）は なにも かわらない。 */
+const VERSE_MIC_DIFFS = ['easy', 'hard', 'expert'];
+const verseMicOn = () => VERSE_MIC_DIFFS.includes(G.save.diff) && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+// こえに だして 1かい いう じかんの めやす（びょう）。かな 1もじ ≒ 0.17びょう、かんじは 2もじ ぶん
+function verseSec(v) {
+  let n = 0;
+  for (const ch of v.text) { if (/[\s、。「」『』！？!?・…（）()ー]/.test(ch)) continue; n += /[\u4e00-\u9fff]/.test(ch) ? 2 : 1; }
+  return Math.max(2, n * .17);
+}
 async function learnVerse(v) {
-  if (!G.save.verses.some(x => x.ref === v.ref)) G.save.verses.push(v);
+  const fresh = !G.save.verses.some(x => x.ref === v.ref);
+  if (fresh) G.save.verses.push(v);
   writeSave(); sfx.heal();
-  await showCard(`<div class="ctitle">― おぼえる ことば ―</div>${verseHTML(v)}<div style="margin-top:8px">こえに だして 3かい いってみよう！</div>`);
+  const title = `<div class="ctitle">― おぼえる ことば ―</div>${verseHTML(v)}`, say3 = 'こえに だして 3かい いってみよう！';
+  if (!fresh || !verseMicOn()) return showCard(`${title}<div style="margin-top:8px">${say3}</div>`);
+  await verseResult(await verseMic(v, title));
+}
+// マイクで きく。'ok'（3かい いえた）／'fail'（いえなかった）／'nomic'（マイクが つかえない）を かえす
+function verseMic(v, head) {
+  return new Promise(resolve => {
+    G.mode = 'card';
+    cardEl.classList.add('vm');
+    cardBody.innerHTML = head + `<div class="vmic"><div>🎤 こえに だして 3かい いってみよう！</div><div class="vrule">いえたら こうげき +1 ／ いえないと レベル -1</div>` +
+      `<div class="vdots"><span></span><span></span><span></span></div><div class="vmeter"><i></i></div><div class="vinfo"></div></div>`;
+    rubyDom(cardBody); cardEl.classList.remove('hidden'); cardEl.scrollTop = 0;
+    const okBtn = $('cardOk'), info = cardBody.querySelector('.vinfo'), bar = cardBody.querySelector('.vmeter i'), dots = [...cardBody.querySelectorAll('.vdots span')];
+    const setInfo = s => { info.innerHTML = ruby(s).replace(/\n/g, '<br>'); };
+    setInfo('「はじめる」で スタート');
+    okBtn.textContent = 'はじめる';
+    let state = 'ready', result = 'fail', stream = null, mac = null, timer = null, prevBgm = null;
+    const cleanup = () => {
+      clearInterval(timer); timer = null;
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      if (mac) mac.close().catch(() => {});
+      stream = mac = null;
+      if (prevBgm) { playBgm(prevBgm); prevBgm = null; }
+    };
+    const finish = (r, text) => { result = r; state = 'done'; cleanup(); setInfo(text); bar.style.width = '0'; okBtn.textContent = 'とじる'; okBtn.disabled = false; };
+    const close = () => { cardEl.classList.add('hidden'); cardEl.classList.remove('vm'); okBtn.textContent = 'とじる'; okBtn.disabled = false; G.card = null; G.mode = 'none'; sfx.ok(); resolve(result); };
+    G.card = () => { if (state === 'ready') start(); else if (state === 'done') close(); };
+    async function start() {
+      state = 'wait'; okBtn.disabled = true; setInfo('マイクを じゅんび して いるよ……');
+      try { mac = new (window.AudioContext || window.webkitAudioContext)(); mac.resume && mac.resume(); } catch (e) { mac = null; }
+      try {
+        if (!mac) throw new Error('no audio');
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      } catch (e) { return finish('nomic', 'マイクが つかえなかったので、\nこんかいは そのまま すすむよ。'); }
+      if (BGM.want) { prevBgm = BGM.want; stopBgm(.2); } // BGMを マイクが ひろわない ように
+      const an = mac.createAnalyser(); an.fftSize = 1024; mac.createMediaStreamSource(stream).connect(an);
+      const buf = new Float32Array(an.fftSize), sec = verseSec(v);
+      const need = Math.max(1, sec * .35), limit = Math.round(sec * 3 * 2.2 + 12);
+      const t0 = performance.now(); let last = t0, floor = 0, nf = 0, voiced = 0, quiet = 0, count = 0;
+      state = 'listen';
+      timer = setInterval(() => {
+        const now = performance.now(), dt = Math.min(.2, (now - last) / 1000), el = (now - t0) / 1000; last = now;
+        an.getFloatTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        const rms = Math.sqrt(sum / buf.length);
+        if (el < .6) { floor += rms; nf++; setInfo('しずかに……'); return; } // まわりの おとの 大きさを はかる
+        const thr = Math.min(.05, Math.max(.012, floor / Math.max(1, nf) * 2.5));
+        bar.style.width = Math.min(100, rms / thr * 45) + '%';
+        if (rms > thr) { voiced += dt; quiet = 0; } else quiet += dt;
+        // ひとつ いいおわって、すこし しずかに なったら 1かい
+        if (voiced >= need && quiet >= .8) {
+          dots[count].classList.add('on'); dots[count].style.setProperty('--p', 1); count++; voiced = 0; sfx.item();
+          if (count >= 3) { sfx.fanfare(); return finish('ok', '3かい いえた！ すばらしい！'); }
+        }
+        if (count < 3) dots[count].style.setProperty('--p', Math.min(1, voiced / need).toFixed(2));
+        const left = Math.max(0, Math.ceil(limit - el));
+        setInfo(`${count ? count + 'かい いえた！ ' : 'さあ、いって みよう！ '}のこり ${left}びょう`);
+        if (el >= limit) finish('fail', `${count}かい しか いえなかった……`);
+      }, 50);
+    }
+  });
+}
+// レベルを 1 さげる（けいけんちは その レベルの はじめに もどる）
+function levelDown() {
+  const s = G.save; if (s.lv <= 1) return false;
+  s.lv--; s.exp = expTo(s.lv);
+  const st = stats(); s.hp = Math.max(1, Math.min(s.hp, st.hp)); s.mp = Math.min(s.mp, st.mp);
+  for (const id in s.team) { const d = s.team[id], m = dstats(id); d.hp = Math.min(d.hp, m.hp); d.mp = Math.min(d.mp, m.mp); }
+  updateStatus(); return true;
+}
+async function verseResult(r) {
+  const s = G.save;
+  if (r === 'ok') {
+    s.vAtk = (s.vAtk || 0) + 1; updateStatus();
+    await say(['みことばが 心に きざまれた！', '{name}の こうげきが 1 あがった！']);
+  } else if (r === 'fail') {
+    sfx.sad();
+    if (levelDown()) await say([`{name}の レベルが 1 さがって、レベル ${s.lv}に なった……`, 'ページくん「つぎは こえに だして 3かい いって みようね！」']);
+    else await say('ページくん「つぎは こえに だして 3かい いって みようね！」');
+  }
+  writeSave();
 }
 let bannerTimer = null;
 function showBanner(text) {
@@ -3011,7 +3103,7 @@ async function fieldMenu() {
       const nk = SKILLS.find(k => k.lv > s.lv);
       await showCard(`<div class="ctitle">${esc(s.name)} の つよさ</div><table class="st">
         <tr><td>レベル</td><td>${s.lv}</td></tr><tr><td>HP</td><td>${s.hp} / ${st.hp}</td></tr><tr><td>しんこう</td><td>${s.mp} / ${st.mp}</td></tr>
-        <tr><td>こうげき</td><td>${st.atk}</td></tr><tr><td>まもり</td><td>${st.def}</td></tr>
+        <tr><td>こうげき</td><td>${st.atk}${s.vAtk ? `<br><span class="ref">（みことばの ちから +${s.vAtk}）</span>` : ''}</td></tr><tr><td>まもり</td><td>${st.def}</td></tr>
         <tr><td>けいけんち</td><td>${s.exp}（つぎまで ${expTo(s.lv + 1) - s.exp}）</td></tr><tr><td>お金</td><td>${s.gold} デナリ</td></tr>
         <tr><td>ぶき</td><td>${esc(ITEMS[s.wpn].name)}</td></tr><tr><td>ふく</td><td>${esc(ITEMS[s.arm].name)}</td></tr>
         <tr><td>神さまの ぶぐ</td><td>${gear}</td></tr><tr><td>わざ</td><td>${sk}${nk ? `<br><span class="ref">（Lv${nk.lv}で つぎの わざ）</span>` : ''}</td></tr>
