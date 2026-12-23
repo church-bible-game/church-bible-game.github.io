@@ -1836,7 +1836,7 @@ function drawHouse(t, px, py, x, y) {
   if (isRoof(x, y)) {
     let y0 = y; while (isH(x, y0 - 1)) y0--;
     let x0 = x; while (isH(x0 - 1, y0)) x0--;
-    const [dk, md, lt, edge] = MAP.roof ? MAP.roof : ROOFS[(hash(x0, y0) >> 3) % ROOFS.length];
+    const [dk, md, lt, edge] = MAP.roof ? MAP.roof : ROOFS[(hash(x0, y0) >>> 3) % ROOFS.length];
     ctx.fillStyle = md; ctx.fillRect(px, py, TS, TS);
     // かわら
     for (let r = 0; r < 4; r++) {
@@ -2946,7 +2946,10 @@ async function battle(key, opt = {}) {
   let result = '';
   const canRun = opt.canRun != null ? opt.canRun : !E.big;
   const live = () => units().filter(u => u.d.hp > 0);
+  // opt.hold：かてない たたかい（つみの やみ など）。hold かいの ターンが おわるか、みんなが たおれたら 'held' で おわる
+  let rounds = 0;
   round: while (!result) {
+    if (opt.hold && rounds++ >= opt.hold) { result = 'held'; break; }
     // みかたの ばん（主人公 → なかまの じゅん）
     for (const u of units()) {
       if (u.d.hp <= 0) continue;
@@ -2961,7 +2964,7 @@ async function battle(key, opt = {}) {
       }
       const r = await unitTurn(u, canRun);
       if (r === 'run') { result = 'run'; break round; }
-      if (!live().length) { result = 'lose'; break round; } // じかんぎれで たおれた とき
+      if (!live().length) { result = opt.hold ? 'held' : 'lose'; break round; } // じかんぎれで たおれた とき
       if (!foesAlive().length) { result = 'win'; break round; }
     }
     // てきの ばん
@@ -2979,12 +2982,13 @@ async function battle(key, opt = {}) {
       for (let a = 0; a < acts && !result; a++) {
         if (!F1.big && Math.random() < .1) { await say(`${F1.name}は もじもじ して いる。`); continue; }
         await foeAttack(F1);
-        if (!live().length) result = 'lose';
+        if (!live().length) result = opt.hold ? 'held' : 'lose';
       }
     }
     if (!result && !foesAlive().length) result = foes.every(e => e.fled) ? 'fled' : 'win';
   }
-  if (result !== 'lose' && s.hp <= 0) {
+  if (result === 'held') { units().forEach(u => { if (u.d.hp <= 0) u.d.hp = 1; }); updateStatus(); }
+  else if (result !== 'lose' && s.hp <= 0) {
     s.hp = 1; updateStatus();
     await say('ページくん「{name}、しっかり！」\n{name}は なんとか おきあがった。');
   }
