@@ -89,6 +89,8 @@ const items = {
   linenwhite:  { name: 'しろい あさの ころも', slot: 'arm', def: 52, price: 4400 },
   c5palm:  { name: 'しゅろの えだ', key: true, price: 0, info: 'イエスさまを むかえる ための えだ' },
   c5mite:  { name: 'レプタ 2まい', key: true, price: 0, info: 'いちばん ちいさな お金' },
+  c5water: { name: 'みずがめ', key: true, price: 0, info: 'いどの みずが いっぱい。マルタに とどけよう' },
+  c5bread: { name: 'やきたての パン', key: true, price: 0, info: 'パンやさんの パン。マルタに とどけよう' },
 };
 
 /* ---------- せいしょクイズ ---------- */
@@ -116,58 +118,152 @@ const tileLooks = { T: 'オリーブの 木だ。', P: 'しゅろの 木だ。',
 const maps = {};
 
 /* ---------- ベタニヤと オリーブ山 ---------- */
-const PALMS = [[6, 2], [9, 4], [7, 7], [6, 10]];
+const PALMS = [[6, 2], [6, 6], [7, 13], [6, 20]];
+const HIDERS = [[44, 4], [35, 17], [20, 21]];
 maps.c5olive = {
   name: 'ベタニヤと オリーブ山', bgm: f => (f.c5_entry ? 'hope' : 'village'), bbg: 'field',
   src: [
-    '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
-    'WW..T..T..T.^^^^..T...T.^^^^^^^KJK^^',
-    'WW.T..P..T..^^....HHHH....^....QEQ.^',
-    'WW..T..T..T.......HHDH..........,..^',
-    'WW.T..T..P..,,,,,,,,,,,,,,,,,,,,,,.^',
-    ',,,,,,,,,,,,,..xxx............HHHH.^',
-    'WW.T..T..T..T..x.x............HIDH.^',
-    'WW..T..P..T....xxx..T.....,,,,,,,,.^',
-    'WW.T..T..T..T.......,.....,..HHHH..^',
-    'WW..T..T..T....HHHH.,.....,..HVDH..^',
-    'WW.T..P..T..T..HHDH.,.....,,,,,,,,.^',
-    'WW..T..T..T.....,,,,,.....T.......T^',
-    'WW.T..T..T..T......................^',
-    '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
+    '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
+    'WW..T..T..P.^^^^^.....T......^^^^^^....KJK.....^',
+    'WW.T..P..T..^^^....HHHH..T....^^^^.....QEQ..T..^',
+    'WW..T..T..T.......HHDH...........,,,,,,,,,....^^',
+    'WW.T..T..P..T.......,.............,..HHHHHH...^^',
+    'WW..T..T..T...xxxxx.,....HHHH.....,..HHHHHH...^^',
+    'WW.T..P..T....x.....,....HHDH.....,..HHHDHH...^^',
+    'WW..T..T..T...xxxxx.,......,......,....,......^^',
+    'WW.T..T..T..T.......,,,,,,,,,,,,,,,,,,,,,,,,,..^',
+    'WW..T..P..T..T......,...........,.....,.....,..^',
+    'WW.T..T..T..T.......,..HHHH.....,..w..,.HHHH,..^',
+    ',,,,,,,,,,,,,,,,,,,,,..HHDH...,,,,,,,,,.HIDH,..^',
+    'WW.T..T..T..T......,....,......,.:::.,..,,,,,..^',
+    'WW..T..P..T..T.....,....,,,,,,,,.:::.,.........^',
+    'WW.T..T..T..T......,...........,.....,.HHHH....^',
+    'WW..T..T..T........,..HHHH.....,,,,,,,.HVDH....^',
+    'WW.T..T..P..T......,..HYDH.....,.......,,,,....^',
+    'WW..T..T..T........,....,......,..yyyy.....T...^',
+    'WW.T..T..T..T......,,,,,,,,,,,,,..yyyy..RRRRR..^',
+    'WW..T..T..T..T..........T......,........RRCRR..^',
+    'WW.T..P..T..T......:::..........,,,,,,,,,,,,,..^',
+    'WW..T..T..T..T.....:::.....T..............T....^',
+    'WW.T..T..T..T..................................^',
+    '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
   ],
   tileLooks: Object.assign({}, tileLooks, { W: 'エルサレムの まちの かべだ。' }),
-  looks: PALMS.map(([x, y], i) => ({ x, y, run: () => palmLook(i) })),
-  enc: { rate: 1 / 13, list: [], zones: [{ x: 2, y: 1, w: 11, h: 12, list: ['c5_fickle', 'c5_profit', 'c5_haughty'] }] },
+  looks: PALMS.map(([x, y], i) => ({ x, y, run: () => palmLook(i) })).concat([
+    { x: 35, y: 10, run: wellLook },
+    { x: 42, y: 19, run: () => say(F().c5_tombV ? ['ラザロが ほうむられて いた おはかだ。', 'ページくん「からっぽの おはか……。\nイエスさまは いのちの 王さまなんだね。」'] : ['ラザロが ほうむられて いた よこあなの おはかだ。', 'いまは からっぽ！ いりぐちの まるい いしは\nわきに ころがした ままに なって いる。']) },
+  ]),
+  enc: { rate: 1 / 13, list: [], zones: [{ x: 2, y: 1, w: 12, h: 22, list: ['c5_fickle', 'c5_profit', 'c5_haughty'] }] },
   warps: [
-    { x: 0, y: 5, to: 'jcity', tx: 28, ty: 10, dir: 'left', when: f => f.c5_entry, deny: () => say(F().c5_colt ? 'ページくん「イエスさまと いっしょに 入ろう！\nみちの とちゅうで イエスさまが まって いるよ。」' : 'ページくん「まずは イエスさまの ところへ いこう。」') },
-    { x: 32, y: 2, to: 'church' },
-    R.door(20, 3, 'c5_simonH', 'hall'),
-    R.door(32, 6, 'ol_inn', 'inn'), R.door(31, 9, 'ol_shop', 'shop'), R.door(17, 10, 'ol_home'),
+    { x: 0, y: 11, to: 'jcity', tx: 28, ty: 10, dir: 'left', when: f => f.c5_entry, deny: () => say(F().c5_colt ? 'ページくん「イエスさまと いっしょに 入ろう！\nみちの とちゅうで イエスさまが まって いるよ。」' : 'ページくん「まずは イエスさまの ところへ いこう。」') },
+    { x: 40, y: 2, to: 'church' },
+    R.door(40, 6, 'c5_simonH', 'hall'),
+    R.door(42, 11, 'ol_inn', 'inn'), R.door(41, 15, 'ol_shop', 'shop'), R.door(20, 3, 'ol_home'),
+    R.door(27, 6, 'ol_home2'), R.door(25, 11, 'ol_marthaH'), R.door(24, 16, 'ol_bakery'),
   ],
-  chests: [{ x: 3, y: 1, id: 'c5_o1', item: 'unleavened', n: 2 }, { x: 11, y: 12, id: 'c5_o2', item: 'grapejuice', n: 2 }, { x: 34, y: 12, id: 'c5_o3', gold: 300 }, { x: 25, y: 2, id: 'c5_o4', item: 'olivestaff' }, { x: 2, y: 9, id: 'c5_o5', item: 'antidote', n: 3 }],
+  chests: [
+    { x: 3, y: 1, id: 'c5_o1', item: 'unleavened', n: 2 }, { x: 11, y: 12, id: 'c5_o2', item: 'grapejuice', n: 2 }, { x: 46, y: 22, id: 'c5_o3', gold: 300 },
+    { x: 26, y: 2, id: 'c5_o4', item: 'olivestaff' }, { x: 2, y: 9, id: 'c5_o5', item: 'antidote', n: 3 }, { x: 30, y: 4, id: 'c5_o6', item: 'almond', n: 3 },
+    { x: 45, y: 4, id: 'c5_o7', gold: 220 }, { x: 13, y: 21, id: 'c5_o8', item: 'unleavened', n: 2 },
+  ],
   npcs: [
-    people('innSign5', 34, 6, 'signInn', ['かんばん「INN ― ベタニヤの やどや」'], { still: true }),
-    people('shopSign5', 33, 9, 'signShop', ['かんばん「どうぐや」'], { still: true }),
-    { id: 'jesusBe5', x: 21, y: 4, pal: 'jesus', dir: 'down', when: f => !f.c5_anoint, talk: () => say('イエスさま「シモンの 家で しょくじに よばれて いるんだ。\nいっしょに 入ろう、{name}。」\n（マルコ 14:3）') },
-    { id: 'jesusCo', x: 18, y: 4, pal: 'jesus', dir: 'down', when: f => f.c5_anoint && !f.c5_colt, talk: () => say('イエスさま「むこうの さくの ところに、\nまだ だれも のった ことの ない ろばの 子が\nつないで ある。ほどいて つれて きなさい。」\n（ルカ 19:30）') },
-    { id: 'owner', x: 18, y: 6, pal: 'carpenter', dir: 'left', talk: ownerTalk },
-    { id: 'colt', x: 16, y: 6, pal: 'donkey', when: f => !f.c5_colt, talk: () => say(F().c5_anoint ? 'ろばの 子「ブルル……。」\nつながれて いる。もちぬしの 人に はなしかけよう。' : 'ろばの 子が つながれて いる。') },
-    { id: 'coltJ', x: 12, y: 5, pal: 'donkey', when: f => f.c5_colt && !f.c5_entry, talk: () => say('ろばの 子は、イエスさまの そばで おとなしく して いる。') },
-    { id: 'jesusRd', x: 12, y: 4, pal: 'jesus', dir: 'left', when: f => f.c5_colt && !f.c5_entry, talk: () => say(F().c5_mid1 ? 'イエスさま「さあ、エルサレムへ。」' : 'イエスさま「この 山を こえれば エルサレムだ。\n……みちの さきに、なにか いるね。」') },
-    { id: 'mid1', x: 6, y: 5, pal: 'moya-c5_fickleBig', when: f => f.c5_colt && !f.c5_mid1, talk: mid1 },
-    { id: 'jesusAfter', x: 4, y: 4, pal: 'jesus', dir: 'left', when: f => f.c5_entry, talk: () => say('イエスさま「まちの 中へ 入ろう。\nまずは 神殿へ いくよ。」') },
-    people('palmKid', 24, 8, 'kid', [], { talk: palmKid }),
-    people('palmKid2', 25, 9, 'kid', ['こども「おうさまが くるんだって！\nむかえに いかなくちゃ！」'], { wander: 1, when: f => !f.c5_palms }),
-    people('martha5', 27, 4, 'martha5', f => f.c5_anoint ? ['マルタ「マリアったら、あんなに たかい こうゆを……。\nでも、イエスさまは よろこんで くださったわね。」'] : ['マルタ「ラザロが 生きかえった おいわいに、\nシモンさんの 家で しょくじ会を するの！」', 'マルタ「わたしは おりょうりの おてつだいよ！」']),
-    people('lazarus5', 23, 7, 'lazarus', ['ラザロ「{name}！ ぼくは この とおり、げんきだよ。」', 'ラザロ「でも……ぼくを ころそうと して いる 人が\nいるんだって。イエスさまの ことを しんじる 人が\nふえて こまるからって。」\n（ヨハネ 12:10-11）']),
-    people('oldOl', 14, 7, 'old', ['おじいさん「すぎこしの まつりが ちかい。\nせかいじゅうから 人が エルサレムに あつまって おるよ。」', 'おじいさん「むかし、よげんしゃ ゼカリヤが 言った。\n『見よ、あなたの 王が ろばの 子に のって こられる』と。」\n（ゼカリヤ 9:9）']),
-    people('travOl', 9, 11, 'trav', ['たびびと「ここは オリーブ山。エルサレムが\nよく 見える だろう？」', 'たびびと「すぎこしの まつりの 日には、\nこの 山を こえて おおぜいが のぼって くるんだ。」']),
+    people('innSign5', 39, 11, 'signInn', ['かんばん「INN ― ベタニヤの やどや」'], { still: true }),
+    people('shopSign5', 38, 15, 'signShop', ['かんばん「どうぐや」'], { still: true }),
+    { id: 'jesusBe5', x: 41, y: 7, pal: 'jesus', dir: 'down', when: f => !f.c5_anoint, talk: () => say('イエスさま「シモンの 家で しょくじに よばれて いるんだ。\nいっしょに 入ろう、{name}。」\n（マルコ 14:3）') },
+    { id: 'jesusCo', x: 41, y: 7, pal: 'jesus', dir: 'down', when: f => f.c5_anoint && !f.c5_colt, talk: () => say('イエスさま「きたにしの ベテパゲの 村に、\nまだ だれも のった ことの ない ろばの 子が\nつないで ある。ほどいて つれて きなさい。」\n（ルカ 19:30）') },
+    { id: 'owner', x: 19, y: 7, pal: 'carpenter', dir: 'up', talk: ownerTalk },
+    { id: 'colt', x: 17, y: 6, pal: 'donkey', when: f => !f.c5_colt, talk: () => say(F().c5_anoint ? 'ろばの 子「ブルル……。」\nつながれて いる。もちぬしの 人に はなしかけよう。' : 'ろばの 子が つながれて いる。') },
+    { id: 'mama', x: 15, y: 6, pal: 'donkey', talk: () => say(F().c5_colt ? ['おかあさん ろば「ヒーン……。」', 'ページくん「子どもが イエスさまの おやくに たって いるよ。\nだいじょうぶ、すぐ かえって くるからね。」'] : ['おかあさん ろば「ヒーン。」\nろばの 子の おかあさんだ。', 'ページくん「『ろばと、その 子が つないで ある』って\nマタイの ふくいんしょに かいて あるよ。」\n（マタイ 21:2）']) },
+    { id: 'coltJ', x: 13, y: 10, pal: 'donkey', when: f => f.c5_colt && !f.c5_entry, talk: () => say('ろばの 子は、イエスさまの そばで おとなしく して いる。') },
+    { id: 'jesusRd', x: 14, y: 10, pal: 'jesus', dir: 'left', when: f => f.c5_colt && !f.c5_entry, talk: () => say(F().c5_mid1 ? 'イエスさま「さあ、エルサレムへ。」' : 'イエスさま「この 山を こえれば エルサレムだ。\n……みちの さきに、なにか いるね。」') },
+    { id: 'mid1', x: 6, y: 11, pal: 'moya-c5_fickleBig', when: f => f.c5_colt && !f.c5_mid1, talk: mid1 },
+    { id: 'jesusAfter', x: 2, y: 12, pal: 'jesus', dir: 'left', when: f => f.c5_entry, talk: () => say('イエスさま「まちの 中へ 入ろう。\nまずは 神殿へ いくよ。」') },
+    people('palmKid', 32, 14, 'kid', [], { talk: palmKid }),
+    people('palmKid2', 33, 16, 'kid', ['こども「おうさまが くるんだって！\nむかえに いかなくちゃ！」'], { wander: 1, when: f => !f.c5_palms }),
+    people('martha5', 26, 12, 'martha5', [], { talk: marthaTalk }),
+    people('lazarus5', 28, 11, 'lazarus', ['ラザロ「{name}！ ぼくは この とおり、げんきだよ。」', 'ラザロ「でも……ぼくを ころそうと して いる 人が\nいるんだって。イエスさまの ことを しんじる 人が\nふえて こまるからって。」\n（ヨハネ 12:10-11）']),
+    people('oldOl', 36, 12, 'old', ['おじいさん「すぎこしの まつりが ちかい。\nせかいじゅうから 人が エルサレムに あつまって おるよ。」', 'おじいさん「むかし、よげんしゃ ゼカリヤが 言った。\n『見よ、あなたの 王が ろばの 子に のって こられる』と。」\n（ゼカリヤ 9:9）']),
+    people('travOl', 12, 7, 'trav', ['たびびと「ここは オリーブ山。エルサレムが\nよく 見える だろう？」', 'たびびと「すぎこしの まつりの 日には、\nこの 山を こえて おおぜいが のぼって くるんだ。」']),
+    // ホサナの うた（クイズ）
+    people('singT', 34, 12, 'teacher', [], { dir: 'down', talk: singTalk }),
+    people('singK1', 33, 13, 'kid', ['こども「ホサナ、ホサナ……♪\nつぎ、なんだっけ？」'], { dir: 'up' }),
+    people('singK2', 35, 13, 'kid', ['こども「せんせいの クイズ、むずかしいんだよ！」'], { dir: 'up' }),
+    // かくれんぼ
+    people('hideBoss', 29, 7, 'kid', [], { talk: hideTalk }),
+    ...HIDERS.map(([x, y], i) => people('hider' + i, x, y, 'kid', [], { talk: () => hiderFound(i), when: f => f.c5_hideQ && !f['c5_hide' + i] })),
+    // ラザロを 見に きた 人たち（ヨハネ 12:9）
+    people('tombV1', 41, 20, 'trav', [], { dir: 'up', talk: async () => { set('c5_tombV'); await say(['たびびと「ここが、ラザロさんが 4日も ほうむられて いた\nおはかですか……！」', 'たびびと「イエスさまが『ラザロ、出て きなさい』と\n言ったら、ほんとうに 出て きたんですって！」', 'たびびと「わたしたちは、イエスさまだけで なく\nラザロさんも 見たくて きたんです。」\n（ヨハネ 12:9）']); } }),
+    people('tombV2', 44, 20, 'woman', ['おばさん「おおぜいの 人が、ラザロさんの ことを きいて\nイエスさまを しんじるように なったのよ。」\n（ヨハネ 12:11）'], { dir: 'up' }),
+    // こうゆの しょうにん
+    people('nardMan', 46, 9, 'merchant', ['しょうにん「ナルドの こうゆ、いかが？\nはるか とおい 東の 国の 山で とれる くさから\nつくるんだ。」', 'しょうにん「この ちいさな つぼ 1つで、300デナリ！\nはたらく 人の 1年ぶんの おきゅうりょうさ。」', 'しょうにん「さっき マリアさんが、うちで いちばん\nいい つぼを えらんで いったよ。」'], { when: f => !f.c5_anoint }),
+    people('nardMan2', 46, 9, 'merchant', ['しょうにん「マリアさんが あの こうゆを ぜんぶ\nイエスさまに ぬったんだって？」', 'しょうにん「……ふしぎだね。もったいない どころか、\nなんだか むねが あつく なるよ。」'], { when: f => f.c5_anoint }),
+    people('oliveMan', 8, 18, 'shepherd2', ['オリーブばたけの 人「この 山は オリーブの 木で いっぱいさ。」', 'オリーブばたけの 人「ふもとの『ゲッセマネ』は\n『あぶらしぼり』と いう いみ。オリーブの みを\nぎゅうっと しぼって、あぶらを とるんだ。」']),
   ],
   onEnter: async () => {
     const f = F();
     if (f.c5_mid1 && !f.c5_entry) return entryEvent();
   },
 };
+// マルタの しょくじ会の じゅんび（みずと パン）
+async function marthaTalk() {
+  const f = F();
+  if (f.c5_mDone) return say(f.c5_anoint ? ['マルタ「マリアったら、あんなに たかい こうゆを……。\nでも、イエスさまは よろこんで くださったわね。」', 'マルタ「わたしも わたしに できる ことで、\nイエスさまに おつかえ するわ。」'] : ['マルタ「じゅんび ばっちりよ！ ありがとう！\nさあ、シモンさんの 家へ どうぞ。」']);
+  if (f.c5_mQ) {
+    const w = hasItem('c5water'), b = hasItem('c5bread');
+    if (w && b) {
+      takeItem('c5water'); takeItem('c5bread'); set('c5_mDone'); give('unleavened', 3); giveGold(120); sfx.fanfare();
+      return say(['マルタ「みずがめと パン！ たすかったわ！」', 'マルタ「これ、おれいよ。たねなしパンを どうぞ。」\n（120デナリと たねなしパンを 3こ もらった！）', 'ページくん「マルタさんは まえも、イエスさまの ために\nいっしょうけんめい はたらいて いたね。」\n（ルカ 10:40）']);
+    }
+    return say(`マルタ「${w ? '' : 'いどの みずと、'}${b ? '' : 'パンやさんの パンを '}おねがいね！」`);
+  }
+  set('c5_mQ');
+  await say(['マルタ「ラザロが 生きかえった おいわいに、\nシモンさんの 家で しょくじ会を するの！」', 'マルタ「でも、てが たりないの！\nひろばの いどで みずを くんで、\nパンやさんで パンを もらって きて くれない？」', 'ページくん「いどは ひろばの まんなか、\nパンやは みなみの ほうだね！」']);
+}
+async function wellLook() {
+  const f = F();
+  if (f.c5_mQ && !f.c5_mDone && !hasItem('c5water')) {
+    give('c5water'); sfx.item();
+    return say(['いどから みずを くみあげた。', 'みずがめ いっぱいの みずを てに いれた！']);
+  }
+  return say(['いどを のぞいた。ひんやり して いる。', 'ページくん「この 村で みんなが つかう だいじな いどだね。」']);
+}
+// ホサナの うた（クイズ）
+const SING_Q = [
+  { q: 'せんせい「だい1もん！\n『ホサナ！ ○○○の 子に ホサナ！』」\n（マタイ 21:9）', c: ['ダビデ', 'モーセ', 'ノア'] },
+  { q: 'せんせい「だい2もん！\n『ホサナ』って どんな いみ？」', c: ['どうか すくって ください', 'おなかが すいた', 'さようなら'] },
+  { q: 'せんせい「だい3もん！\nまことの 王さまは なにに のって くる？」\n（ゼカリヤ 9:9）', c: ['ろばの 子', 'りっぱな 白い うま', 'おおきな らくだ'] },
+];
+async function singTalk() {
+  const f = F();
+  if (f.c5_sing) return say(['せんせい「みんなで れんしゅう した うた、\n王さまが きたら いっしょに うたいましょうね！」', 'こどもたち「ホサナ！ ホサナ！ ♪」']);
+  await say(['せんせい「わたしは この 村の こどもたちに\nうたを おしえて いるの。」', 'せんせい「まつりの 王さまを むかえる うたよ。\nあなたも クイズに こたえられるかしら？」'], true);
+  for (const s of SING_Q) {
+    await say(s.q, true);
+    const order = [0, 1, 2].sort(() => Math.random() - .5);
+    const c = await choose(order.map(i => s.c[i])); hide();
+    if (order[c] !== 0) return say(['せんせい「ざんねん！ ちがうわ。」', 'せんせい「また いつでも ちょうせん してね。\nこどもたちと いっしょに おぼえましょう！」']);
+    sfx.ok && sfx.ok();
+  }
+  set('c5_sing'); give('grapejuice', 3); giveGold(160); sfx.fanfare();
+  await say(['せんせい「ぜんもん せいかい！ すばらしいわ！」', 'こどもたち「すごーい！」', 'せんせい「おれいに これを どうぞ。」\n（160デナリと ぶどうの しるを 3こ もらった！）', 'せんせい「『ホサナ』は『どうか すくって ください』。\nみんな、すくい主を まって いるのよ。」']);
+}
+// かくれんぼ
+async function hideTalk() {
+  const f = F(), n = count(f, HIDERS.map((_, i) => 'c5_hide' + i));
+  if (f.c5_hideDone) return say('こども「また かくれんぼ しようね！\nこんどは ぼくが かくれる ばん！」');
+  if (f.c5_hideQ && n >= 3) {
+    set('c5_hideDone'); give('pomegranate', 2); giveGold(200); sfx.fanfare();
+    return say(['こども「ぜんいん みつけたの！？ すごい！」', 'こども「おれいに、これ あげる！」\n（200デナリと ざくろを 2こ もらった！）', 'ページくん「ひとりも のこさず みつけたね。\nイエスさまも、まいごの ひとりを さがしだして\nくださる かただよ。」\n（ルカ 19:10）']);
+  }
+  if (f.c5_hideQ) return say(`こども「あと ${3 - n}人！ 村の どこかに かくれて いるよ！」`);
+  set('c5_hideQ');
+  await say(['こども「ねえ、かくれんぼ しよう！\nともだちが 3人 かくれて いるんだ。」', 'こども「ぼく、どうしても みつけられないの。\nいっしょに さがして くれる？」', 'ページくん「村は ひろいよ。きたの ほうや、むぎばたけ、\nみなみの はなばたけも さがして みよう！」']);
+}
+async function hiderFound(i) {
+  set('c5_hide' + i); sfx.item();
+  const n = count(F(), HIDERS.map((_, k) => 'c5_hide' + k));
+  await say([['こども「あっ！ みつかっちゃった！」', 'こども「しーっ、ここなら ぜったい みつからないと\nおもったのに！」', 'こども「はなの においが して いい ばしょでしょ？\n……みつかっちゃったけど。」'][i], `ともだちを みつけた！（${n}/3）`].concat(n >= 3 ? ['ページくん「ぜんいん みつけたよ！\nかくれんぼの 子に しらせよう！」'] : []));
+}
 async function palmLook(i) {
   const f = F();
   if (!f.c5_palmQ || f.c5_palms) return say('しゅろの 木だ。たかい ところで えだが ゆれて いる。');
@@ -247,7 +343,7 @@ async function entryEvent() {
   ]);
   G.bgmLock = false; playBgm('hope');
 }
-maps.c5_simonH = R.makeRoom('hall', { id: 'c5_simonH', name: 'シモンの 家', bgm: 'village', ret: { map: 'c5olive', x: 20, y: 4 },
+maps.c5_simonH = R.makeRoom('hall', { id: 'c5_simonH', name: 'シモンの 家', bgm: 'village', ret: { map: 'c5olive', x: 40, y: 7 },
   npcs: [
     { id: 'jesusS', x: 5, y: 2, pal: 'jesus', dir: 'down', when: f => !f.c5_anoint, talk: anointEvent },
     people('simonL', 3, 2, 'simonL', ['シモン「ようこそ、ようこそ。わたしは まえに\nおもい ひふの びょうきだったのを、\nイエスさまに なおして いただいたのです。」']),
@@ -259,20 +355,27 @@ maps.c5_simonH = R.makeRoom('hall', { id: 'c5_simonH', name: 'シモンの 家',
 async function anointEvent() {
   G.bgmLock = true; stopBgm(.6);
   await say(['しょくじが はじまった。マルタは きゅうじを して いた。\n（ヨハネ 12:2）', 'そのとき、マリアが ちいさな つぼを もって\nイエスさまの そばに きた。']);
-  G.c5oil = 0;
-  await cut(drawAnoint);
+  G.c5oil = 0; G.c5oilJ = 0; G.c5oilK = 0;
+  await cut(drawAnointArt);
   playBgm('sorrow');
-  await R.animate(3, t => { G.c5oil = t; });
+  await R.animate(3.5, t => { G.c5oil = t * .75; });
   await say([
     'マリアは、たいへん たかい ナルドの こうゆを\nイエスさまの 足に ぬり、じぶんの かみで ぬぐった。',
-    '家は こうゆの かおりで いっぱいに なった。\n（ヨハネ 12:3）',
+  ]);
+  await R.animate(3, t => { G.c5oil = .75 + t * .25; });
+  await say(['家は こうゆの かおりで いっぱいに なった。\n（ヨハネ 12:3）']);
+  await R.animate(2.2, t => { G.c5oilJ = t; });
+  await say([
     'ユダ「なぜ この こうゆを 300デナリで うって、\nまずしい 人たちに あげなかったのか。」\n（ヨハネ 12:5）',
     'ページくん「300デナリ……！ 1年ぶんの おきゅうりょうだ……。」',
+  ]);
+  await R.animate(2.2, t => { G.c5oilK = t; });
+  await say([
     'イエスさま「この 人の するままに させて おきなさい。\nわたしの ほうむりの 日の ために、\nそれを とって おいたのです。」\n（ヨハネ 12:7）',
     'イエスさま「この 人は、できる かぎりの ことを したのです。」\n（マルコ 14:8）',
   ]);
   await endCut();
-  G.c5oil = 0;
+  G.c5oil = 0; G.c5oilJ = 0; G.c5oilK = 0;
   set('c5_anoint');
   await say([
     'ユダは、くちびるを かみしめて へやを でて いった……。',
@@ -280,17 +383,31 @@ async function anointEvent() {
     'イエスさま「{name}、あしたは エルサレムに 入る。」',
     'イエスさま「むこうの 村に いきなさい。\nまだ だれも のった ことの ない ろばの 子が\nつないで ある。ほどいて つれて きなさい。」\n（ルカ 19:30）',
     'イエスさま「もし『なぜ ほどくのか』と きかれたら、\n『主が お入り用なのです』と 言いなさい。」\n（ルカ 19:31）',
-    'ページくん「家を でて、にしの さくの ところだね！」',
+    'ページくん「きたにしの ベテパゲ村の、さくの ところだね！」',
   ]);
   G.bgmLock = false; playBgm('village');
 }
-maps.ol_inn = R.makeRoom('inn', { id: 'ol_inn', name: 'ベタニヤの やどや', bgm: 'village', ret: { map: 'c5olive', x: 32, y: 7 },
+maps.ol_inn = R.makeRoom('inn', { id: 'ol_inn', name: 'ベタニヤの やどや', bgm: 'village', ret: { map: 'c5olive', x: 42, y: 12 },
   keeper: { pal: 'inn', talk: () => inn(22, { text: 'やどや「INNへ ようこそ。ひとばん 22デナリ。\nすぎこしの まつりで エルサレムは いっぱいだから、\nみんな ここに とまるのさ。」' }) } });
-maps.ol_shop = R.makeRoom('shop', { id: 'ol_shop', name: 'ベタニヤの どうぐや', bgm: 'village', ret: { map: 'c5olive', x: 31, y: 10 },
+maps.ol_shop = R.makeRoom('shop', { id: 'ol_shop', name: 'ベタニヤの どうぐや', bgm: 'village', ret: { map: 'c5olive', x: 41, y: 16 },
   keeper: { pal: 'merchant', talk: () => shop(['bread', 'driedfish', 'pomegranate', 'unleavened', 'almond', 'grapejuice', 'antidote', 'bookmark', 'olivestaff', 'woolcloak'], { greet: 'どうぐや「まつりの まえだから、たねなしパンが あるよ！」' }) } });
-maps.ol_home = R.makeRoom('home', { id: 'ol_home', name: 'ベテパゲの 家', bgm: 'village', ret: { map: 'c5olive', x: 17, y: 11 },
+maps.ol_home = R.makeRoom('home', { id: 'ol_home', name: 'ベテパゲの 家', bgm: 'village', ret: { map: 'c5olive', x: 20, y: 4 },
   chests: [{ x: 7, y: 1, id: 'c5_oh', item: 'pomegranate', n: 2 }],
   npcs: [people('olWife', 2, 3, 'woman', ['おくさん「うちの ろばの 子、げんきに して いるかしら。\nだれも のった ことが ないのに、だいじょうぶかしら。」'])] });
+maps.ol_home2 = R.makeRoom('home', { id: 'ol_home2', name: 'ベテパゲの こどもの 家', bgm: 'village', ret: { map: 'c5olive', x: 27, y: 7 },
+  chests: [{ x: 7, y: 1, id: 'c5_oh2', item: 'grapejuice', n: 1 }],
+  npcs: [people('hideMom', 2, 3, 'woman2', f => f.c5_hideDone ? ['おかあさん「かくれんぼ、ぜんいん みつけて くれたんですって？\nあの子、とっても よろこんで いたわ。」'] : ['おかあさん「うちの 子は かくれんぼが だいすきなの。\nあそんで あげて くれる？」'])] });
+maps.ol_marthaH = R.makeRoom('home', { id: 'ol_marthaH', name: 'マルタと マリアと ラザロの 家', bgm: 'village', ret: { map: 'c5olive', x: 25, y: 12 },
+  chests: [{ x: 7, y: 1, id: 'c5_mh', item: 'unleavened', n: 1 }, { x: 7, y: 4, id: 'c5_mh2', gold: 150 }],
+  looks: [{ x: 3, y: 1, run: () => say(['きれいに たたまれた あまの ぬのが ある。', 'ページくん「ラザロさんが まかれて いた ぬのかな……。\nもう ひつようないね！」']) }],
+  npcs: [people('mhGuest', 2, 3, 'old', ['きんじょの おばあさん「この 家では まえに、\nマリアが イエスさまの 足もとに すわって\nおはなしを きいて いたのよ。」\n（ルカ 10:39）', 'きんじょの おばあさん「マルタは いそがしくて\nぷんぷん して いたけどね。ふふふ。」'])] });
+maps.ol_bakery = R.makeRoom('home', { id: 'ol_bakery', name: 'ベタニヤの パンや', bgm: 'village', ret: { map: 'c5olive', x: 24, y: 17 },
+  chests: [{ x: 7, y: 1, id: 'c5_bk', item: 'bread', n: 3 }],
+  npcs: [people('baker5', 3, 2, 'baker', [], { talk: async () => {
+    const f = F();
+    if (f.c5_mQ && !f.c5_mDone && !hasItem('c5bread')) { give('c5bread'); sfx.item(); return say(['パンや「マルタさんの おつかいだね！\nやきたてを もって いきな！」', 'やきたての パンを てに いれた！']); }
+    return say(['パンや「すぎこしの まつりの あいだは、\nパンだねを 入れない『たねなしパン』を たべるんだ。」', 'パンや「むかし、エジプトを いそいで でた ときの\nことを わすれない ためさ。」\n（出エジプト 12:39）']);
+  } })] });
 
 /* ---------- エルサレムの 町 ---------- */
 maps.jcity = {
@@ -324,7 +441,7 @@ maps.jcity = {
   warps: [
     { x: 14, y: 0, to: 'c5temple', tx: 12, ty: 14, dir: 'up', when: f => !f.c5_supper, deny: deny('神殿の 門は しまって いる。') },
     { x: 15, y: 0, to: 'c5temple', tx: 13, ty: 14, dir: 'up', when: f => !f.c5_supper, deny: deny('神殿の 門は しまって いる。') },
-    { x: 29, y: 10, to: 'c5olive', tx: 1, ty: 5, dir: 'right' },
+    { x: 29, y: 10, to: 'c5olive', tx: 1, ty: 11, dir: 'right' },
     { x: 29, y: 18, to: 'kidron', tx: 6, ty: 14, dir: 'up', when: f => f.c5_supper, deny: deny('ページくん「この 門は キデロンの たにへの みちだよ。」') },
     { x: 22, y: 3, to: 'church' },
     R.door(5, 3, 'jc_inn', 'inn'), R.door(11, 3, 'jc_shop', 'shop'), R.door(6, 7, 'jc_homeA'), R.door(23, 7, 'jc_homeB'),
@@ -1214,7 +1331,63 @@ function drawBurial(c) {
   figure(c, 68, 178, .8, Object.assign({}, A5.maryB, { pose: 'pray', sit: true, turn: .6 }));
   for (let i = 0; i < 10; i++) { const p = PSP[i + 40]; c.fillStyle = `rgba(255,255,240,${(.3 + .3 * Math.sin(t * 2 + i)) * k})`; c.fillRect(p.c * W, p.a * 60, 1, 1); }
 }
-R.c5art = { drawAnoint, drawEntry, drawCleanse, drawSupper, drawGarden, drawCross, drawBurial }; // たしかめ よう
+// ナルドの こうゆ（ヨハネ 12:3）ユーザーの 絵を うごかす
+const ANO_IMG = new Image(); ANO_IMG.src = 'img/scenes/anoint.jpg';
+const AM = { w: 806, h: 1079, jFace: [593, 222], jHand: [419, 296], judas: [211, 207], judHand: [196, 385], mFace: [348, 556],
+  jar: [244, 711], mouth: [307, 741], foot: [333, 822], footTop: [400, 807], basin: [311, 993],
+  candles: [[26, 400], [384, 381], [498, 310], [522, 52]], drip: [302, 792] };
+const ASP = Array.from({ length: 80 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+function drawAnointArt(c) {
+  if (!ANO_IMG.complete || !ANO_IMG.naturalWidth) return drawAnoint(c);
+  const t = G.t, ez = p => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
+  const o = Math.min(1, G.c5oil || 0), oj = Math.min(1, G.c5oilJ || 0), ok = Math.min(1, G.c5oilK || 0);
+  const p1 = ez(Math.min(1, o / .45)), p2 = ez(Math.max(0, Math.min(1, (o - .45) / .3))), p3 = ez(Math.max(0, (o - .75) / .25));
+  // カメラ：イエスさまと でしたち → こうゆを そそぐ マリア → 足と かみ → へや ぜんたい → ユダ → イエスさま
+  const k0 = [560, 250, 520], k1 = [330, 600, 460], k2 = [345, 800, 300], k3 = [403, 410, 806], kJ = [250, 250, 440], kK = [560, 290, 480];
+  const key = i => { let v = lerp(lerp(lerp(k0[i], k1[i], p1), k2[i], p2), k3[i], p3); v = lerp(v, kJ[i], ez(oj)); return lerp(v, kK[i], ez(ok)); };
+  let cx = key(0), cy = key(1), vw = key(2) * (1 - .012 * Math.sin(t * .45));
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(AM.w - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(AM.h - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(ANO_IMG, 0, 0, AM.w, AM.h);
+  const rad = (x, y, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  const pulse = .85 + .15 * Math.sin(t * 2), pour = Math.min(1, o * 4) * (1 - p3 * .7);
+  c.globalCompositeOperation = 'lighter';
+  // ろうそくの ほのお（ゆらゆら）
+  AM.candles.forEach(([x, y], i) => { const fl = .75 + .25 * Math.sin(t * 9 + i * 2.3) * Math.sin(t * 5.3 + i); rad(x, y - 4, 26 + 6 * fl, '255,200,120', .22 * fl); rad(x, y - 6, 7, '255,240,200', .35 * fl); });
+  // イエスさまの かおと 手
+  rad(AM.jFace[0], AM.jFace[1], 85, '255,236,200', (.1 + .08 * p3 + .1 * ok) * pulse);
+  rad(AM.jHand[0], AM.jHand[1], 40, '255,236,200', (.06 + .14 * ok) * pulse);
+  // マリアの かお（しずかな いのり）
+  rad(AM.mFace[0], AM.mFace[1], 60, '255,225,180', (.06 + .1 * p1) * pulse);
+  // こうゆの ながれ（つぼの くちから 足へ）
+  if (pour > 0) {
+    for (let i = 0; i < 18; i++) { const q = (t * .9 + i / 18) % 1, x = lerp(AM.mouth[0] - 4, AM.drip[0], q) + Math.sin(q * 9 + t * 3) * .8, y = lerp(AM.mouth[1] + 4, AM.drip[1], q);
+      c.fillStyle = `rgba(255,214,120,${.55 * pour * (1 - q * .4)})`; c.beginPath(); c.arc(x, y, 1.6 + q * .8, 0, 7); c.fill(); }
+    rad(AM.mouth[0], AM.mouth[1], 16, '255,230,160', .3 * pour * pulse);
+    rad(AM.drip[0], AM.drip[1], 40, '255,220,150', .28 * pour * pulse);
+  }
+  // かみで ぬぐう ところの つや（ゆっくり うごく ひかり）
+  if (p2 > 0) for (let i = 0; i < 4; i++) { const q = (t * .4 + i / 4) % 1, x = AM.foot[0] - 40 + q * 80, y = AM.foot[1] + 6 - Math.sin(q * Math.PI) * 14;
+    rad(x, y, 14, '255,235,190', .25 * p2 * Math.sin(q * Math.PI)); }
+  // こうゆの かおりが 家 いっぱいに ひろがる（金いろの もや）
+  const spread = Math.min(1, o * 1.3 + p3);
+  for (let i = 0; i < 46; i++) { const p = ASP[i], q = (t * (.06 + .05 * p.b) + p.a) % 1;
+    const r0 = 30 + spread * 520 * p.c, ang = p.b * 6.28 + t * .1 * (p.a - .5);
+    const x = AM.foot[0] + Math.cos(ang) * r0 * q + Math.sin(t * .7 + i) * 10, y = AM.foot[1] - q * (120 + spread * 620) + Math.sin(ang) * 40;
+    const a = .45 * spread * Math.sin(q * Math.PI) * (.6 + .4 * Math.sin(t * 2 + i));
+    if (a > 0) { c.fillStyle = `rgba(255,215,160,${a})`; c.beginPath(); c.arc(x, y, 1.2 + p.c * 1.8, 0, 7); c.fill(); } }
+  rad(AM.foot[0], AM.foot[1] - 200, 140 + 260 * spread, '255,210,150', .1 * spread);
+  // ユダの ほうを 見る とき：まわりが すこし くらく つめたく
+  c.globalCompositeOperation = 'source-over';
+  if (oj > 0 && ok < 1) { const a = .25 * ez(oj) * (1 - ez(ok)); c.fillStyle = `rgba(10,15,40,${a})`; c.fillRect(0, 0, AM.w, AM.h);
+    c.globalCompositeOperation = 'lighter'; rad(AM.judas[0], AM.judas[1], 90, '120,140,200', .1 * ez(oj) * (1 - ez(ok))); c.globalCompositeOperation = 'source-over'; }
+  c.restore();
+}
+R.c5art = { drawAnoint, drawAnointArt, drawEntry, drawCleanse, drawSupper, drawGarden, drawCross, drawBurial }; // たしかめ よう
 
 /* ---------- BGM ---------- */
 const tracks = {
@@ -1230,10 +1403,10 @@ R.addChapter({
   rare: 'c5_rare',
   title: '十字架への みち ― ホサナから ゴルゴタへ',
   gear: 'helmet',
-  start: { map: 'c5olive', x: 28, y: 7, dir: 'left' },
+  start: { map: 'c5olive', x: 38, y: 9, dir: 'up' },
   maps, enemies, items, quiz, tracks,
   async intro() {
-    R.setRest('c5olive', 32, 3);
+    R.setRest('c5olive', 40, 3);
     await say([
       '― ベタニヤの 村 ―',
       'ページくん「{name}、ラザロさんが 生きかえってから、\nベタニヤは おおさわぎ だよ。」',
