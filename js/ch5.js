@@ -317,7 +317,7 @@ async function entryEvent() {
   await say(['イエスさまは ろばの 子に のられた。', 'すると、まちの ほうから おおぜいの 人が\nしゅろの えだを もって でて きた！\n（ヨハネ 12:13）']);
   G.c5entry = 0;
   await R.bigArt('jesus', 'ホサナ！');
-  await cut(drawEntry);
+  await cut(drawEntryArt);
   playBgm('hope');
   await R.animate(4, t => { G.c5entry = t * .6; });
   await say([
@@ -560,11 +560,14 @@ async function cleanseEvent() {
     'イエスさま「…………。」',
   ]);
   G.c5cl = 0;
-  await cut(drawCleanse);
+  await cut(drawCleanseArt);
   sfx.roar(); R.shake(1);
-  await R.animate(2.6, t => { G.c5cl = t; });
+  await R.animate(4, t => { G.c5cl = t * .55; });
   await say([
     'イエスさまは、うりかい して いる 人たちを おいだし、\nりょうがえやの だいや、はとを うる 人の こしかけを\nひっくりかえされた！\n（マルコ 11:15）',
+  ]);
+  await R.animate(3.4, t => { G.c5cl = .55 + t * .45; });
+  await say([
     'イエスさま「『わたしの 家は、すべての 国の 人の\nいのりの 家と よばれる』と かいて ある。\nそれなのに、あなたがたは ごうとうの すみかに した。」\n（マルコ 11:17）',
   ]);
   await endCut();
@@ -684,7 +687,7 @@ async function supperEvent() {
   await say(['ユダが なかまから はなれた……。', 'ページくん「ユダさん……どこへ いくの……？」']);
   G.c5sup = 0;
   await R.bigArt('jesus', 'さいごの ばんさん');
-  await cut(drawSupper);
+  await cut(drawSupperArt);
   playBgm('night');
   await R.animate(2.4, t => { G.c5sup = t * .5; });
   await say([
@@ -741,7 +744,7 @@ maps.kidron = {
     { id: 'jesusG', x: 22, y: 4, pal: 'jesus', dir: 'down', when: f => !f.c5_pray1, talk: gardenEvent },
     { id: 'jesusPr', x: 24, y: 3, pal: 'jesus', dir: 'up', when: f => f.c5_pray1 && !f.c5_boss, talk: prayEvent },
     ...[['d_peter', 18, 3], ['d_jamesZ', 20, 3], ['d_john', 21, 3]].map(([pal, x, y], i) => ({ id: 'sleep' + i, x, y, pal, dir: 'down', still: true, when: f => f.c5_pray1 && !f.c5_boss, talk: () => wakeTalk(i) })),
-    people('restDisc', 17, 4, 'd_andrew', ['アンデレ「ここで まって いるよう 言われた。\n……さむい よるだね。」'], { still: true, when: f => !f.c5_boss }),
+    people('restDisc', 17, 3, 'd_andrew', ['アンデレ「ここで まって いるよう 言われた。\n……さむい よるだね。」'], { still: true, when: f => !f.c5_boss }),
   ],
   onEnter: async () => {
     const f = F();
@@ -1387,7 +1390,139 @@ function drawAnointArt(c) {
     c.globalCompositeOperation = 'lighter'; rad(AM.judas[0], AM.judas[1], 90, '120,140,200', .1 * ez(oj) * (1 - ez(ok))); c.globalCompositeOperation = 'source-over'; }
   c.restore();
 }
-R.c5art = { drawAnoint, drawAnointArt, drawEntry, drawCleanse, drawSupper, drawGarden, drawCross, drawBurial }; // たしかめ よう
+// ---- ユーザーの 絵を うごかす（ホサナ・宮きよめ・さいごの ばんさん） ----
+const ezA = p => p * p * (3 - 2 * p), lerpA = (a, b, p) => a + (b - a) * p;
+const RSP = Array.from({ length: 90 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.377 + .13) % 1, c: (i * 0.731 + .5) % 1 }));
+// カメラ：[cx, cy, vw] を えがく じゅんびを して、ひかりの ふで rad を かえす
+function artCam(c, img, cam) {
+  const t = G.t; let [cx, cy, vw] = cam; vw *= 1 - .012 * Math.sin(t * .45);
+  const s = W / vw, FY = 70;
+  cx = Math.max(W / 2 / s, Math.min(806 - W / 2 / s, cx));
+  cy = Math.max(FY / s, Math.min(1079 - (H - FY) / s, cy));
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2 - cx * s, FY - cy * s); c.scale(s, s);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(img, 0, 0, 806, 1079);
+  return (x, y, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+}
+const camPath = (keys, ps) => [0, 1, 2].map(i => { let v = keys[0][i]; ps.forEach((p, k) => { v = lerpA(v, keys[k + 1][i], ezA(Math.max(0, Math.min(1, p)))); }); return v; });
+// みどりの はっぱ（ふられる えだから まう）
+function leaf(c, x, y, r, a, rot) { c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = `rgba(110,160,60,${a})`; c.beginPath(); c.ellipse(0, 0, r * 2.2, r * .7, 0, 0, 7); c.fill(); c.restore(); }
+// しろい はと（はばたき）
+function dove(c, x, y, s, flap, a) {
+  c.save(); c.translate(x, y); c.scale(s, s); c.globalAlpha = a; c.fillStyle = '#f6f2ea'; c.strokeStyle = 'rgba(120,110,100,.5)'; c.lineWidth = .8;
+  const w = Math.sin(flap) * 9;
+  c.beginPath(); c.moveTo(-2, 0); c.quadraticCurveTo(-10, -6 - w, -18, -2 - w * 1.4); c.quadraticCurveTo(-10, 2, -2, 3); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(2, 0); c.quadraticCurveTo(10, -6 - w, 18, -2 - w * 1.4); c.quadraticCurveTo(10, 2, 2, 3); c.fill(); c.stroke();
+  c.beginPath(); c.ellipse(0, 1, 4, 6, 0, 0, 7); c.fill(); c.beginPath(); c.arc(0, -5, 2.6, 0, 7); c.fill();
+  c.restore(); c.globalAlpha = 1;
+}
+
+// ホサナ（マタイ 21:8-9）
+const HOS_IMG = new Image(); HOS_IMG.src = 'img/scenes/hosanna.jpg';
+const HM = { jFace: [393, 256], jBody: [400, 420], donkey: [437, 593], hooves: [420, 850], cloak: [370, 926], cloakMan: [230, 630], city: [593, 244], gate: [637, 304], sun: [560, 80],
+  palms: [[178, 370], [570, 444], [704, 311], [170, 150], [610, 560], [763, 963]], faces: [[111, 459], [111, 385], [763, 593], [770, 459], [511, 519], [650, 440], [770, 380]] };
+function drawEntryArt(c) {
+  if (!HOS_IMG.complete || !HOS_IMG.naturalWidth) return drawEntry(c);
+  const t = G.t, e = Math.min(1, G.c5entry || 0);
+  // まちの とおくから → ろばに のった イエスさま → うわぎを しく 人 → ぜんたい
+  const cam = camPath([[600, 250, 430], [405, 300, 470], [300, 710, 560], [403, 300, 806]], [e / .4, (e - .4) / .2, (e - .6) / .4]);
+  const rad = artCam(c, HOS_IMG, cam), pulse = .85 + .15 * Math.sin(t * 2);
+  c.globalCompositeOperation = 'lighter';
+  rad(HM.sun[0], HM.sun[1], 260, '255,240,200', .2 + .05 * Math.sin(t * .7));
+  // ひかりの すじ（そらから）
+  for (let i = 0; i < 5; i++) { const a = .05 + .03 * Math.sin(t * .8 + i * 1.7); c.fillStyle = `rgba(255,240,200,${a})`; c.beginPath(); c.moveTo(HM.sun[0] - 20 + i * 10, 0); c.lineTo(HM.sun[0] - 260 + i * 120, 700); c.lineTo(HM.sun[0] - 200 + i * 120, 700); c.closePath(); c.fill(); }
+  rad(HM.city[0], HM.city[1], 140, '255,235,190', .1 * pulse);
+  rad(HM.jFace[0], HM.jFace[1], 90, '255,244,215', (.14 + .08 * e) * pulse);
+  rad(HM.jBody[0], HM.jBody[1], 170, '255,240,210', .07 * pulse);
+  // よろこぶ 人びとの かお
+  HM.faces.forEach(([x, y], i) => rad(x, y, 40, '255,230,190', (.05 + .07 * e) * (.6 + .4 * Math.sin(t * 3 + i * 1.3))));
+  // ふられる えだの まわりの ひかり
+  HM.palms.forEach(([x, y], i) => rad(x + Math.sin(t * 3 + i) * 12, y + Math.cos(t * 3 + i) * 6, 50, '230,255,180', .07 * (.6 + .4 * Math.sin(t * 4 + i))));
+  c.globalCompositeOperation = 'source-over';
+  // まいおちる はっぱ
+  for (let i = 0; i < 40; i++) { const p = RSP[i], q = (t * (.05 + .05 * p.b) + p.a) % 1, x = (p.c * 806 + Math.sin(t * 1.2 + i) * 30) % 806, y = q * 1079;
+    leaf(c, x, y, 2.4 + p.b * 2, .55 * Math.sin(q * Math.PI), t * (1 + p.a) + i); }
+  // ろばの 足もとの すなぼこり
+  for (let i = 0; i < 12; i++) { const p = RSP[i + 50], q = (t * .4 + p.a) % 1; c.fillStyle = `rgba(230,210,170,${.25 * (1 - q)})`; c.beginPath(); c.arc(HM.hooves[0] - 40 + p.c * 80 + q * 20, HM.hooves[1] + 40 - q * 50, 4 + q * 10, 0, 7); c.fill(); }
+  // ホサナ！の こえ（きらきら のぼる）
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 26; i++) { const p = RSP[i + 60 > 89 ? i : i + 60], q = (t * (.2 + .2 * p.b) + p.a) % 1, x = HM.faces[i % HM.faces.length][0] + (p.c - .5) * 60, y = HM.faces[i % HM.faces.length][1] - q * 200;
+    const a = .5 * Math.sin(q * Math.PI); c.fillStyle = `rgba(255,248,215,${a})`; c.fillRect(x - 1.5, y - 1.5, 3, 3); }
+  c.globalCompositeOperation = 'source-over';
+  c.restore();
+}
+
+// 宮きよめ（マルコ 11:15-17）
+const CLN_IMG = new Image(); CLN_IMG.src = 'img/scenes/cleanse.jpg';
+const CM = { jFace: [326, 222], hand: [585, 170], whip: [267, 437], table: [444, 760], coins: [415, 874], box: [519, 741], cage: [207, 519], temple: [170, 185], sun: [700, 60],
+  doves: [[681, 37], [556, 104], [674, 170], [748, 230], [141, 444], [200, 563], [133, 652]] };
+function drawCleanseArt(c) {
+  if (!CLN_IMG.complete || !CLN_IMG.naturalWidth) return drawCleanse(c);
+  const t = G.t, k = Math.min(1, G.c5cl || 0);
+  // ぜんたい → イエスさまの かお → ひっくりかえった だいと お金 → とびたつ はと → ぜんたい
+  const cam = camPath([[403, 330, 806], [340, 240, 400], [450, 800, 470], [600, 150, 480], [403, 320, 806]], [k / .15, (k - .2) / .25, (k - .6) / .2, (k - .85) / .15]);
+  const rad = artCam(c, CLN_IMG, cam), pulse = .85 + .15 * Math.sin(t * 2);
+  c.globalCompositeOperation = 'lighter';
+  rad(CM.sun[0], CM.sun[1], 300, '255,236,190', .14);
+  rad(CM.jFace[0], CM.jFace[1], 80, '255,240,210', (.12 + .1 * Math.min(1, k * 4)) * pulse);
+  rad(CM.hand[0], CM.hand[1], 50, '255,240,210', .14 * pulse);
+  // お金の きらめき
+  for (let i = 0; i < 24; i++) { const p = RSP[i], x = CM.coins[0] - 160 + p.c * 300, y = CM.coins[1] - 60 + p.b * 200, a = .7 * Math.max(0, Math.sin(t * 4 + i * 2.1)) ** 6;
+    if (a > .02) { c.fillStyle = `rgba(255,240,170,${a})`; c.fillRect(x - .7, y - 5, 1.4, 10); c.fillRect(x - 5, y - .7, 10, 1.4); } }
+  c.globalCompositeOperation = 'source-over';
+  // ころがる コイン（だいが たおれた とき）
+  const fall = Math.max(0, Math.min(1, (k - .2) / .35));
+  if (fall > 0 && fall < 1) for (let i = 0; i < 14; i++) { const p = RSP[i + 30], q = Math.min(1, fall * (1.2 + p.a)), x = CM.box[0] - 30 + (p.c - .5) * 260 * q, y = CM.box[1] + 10 + 120 * q - Math.sin(q * Math.PI) * 60;
+    c.fillStyle = `rgba(230,190,80,${1 - q * .5})`; c.beginPath(); c.ellipse(x, y, 6, 4, q * 6 + i, 0, 7); c.fill(); }
+  // ちり・ほこり
+  if (fall > 0) for (let i = 0; i < 16; i++) { const p = RSP[i + 50], q = (fall * 1.5 + p.a) % 1; c.fillStyle = `rgba(220,200,160,${.3 * (1 - q) * (1 - fall * .6)})`; c.beginPath(); c.arc(CM.table[0] - 150 + p.c * 300, CM.table[1] + 100 - q * 120, 5 + q * 14, 0, 7); c.fill(); }
+  // とびたつ はと（かごから そらへ）
+  const fly = Math.max(0, (k - .45) / .55);
+  for (let i = 0; i < 9; i++) { const p = RSP[i + 70], q = ((fly + t * .06) * (0.8 + p.b * .5) + p.a * .3) % 1.3;
+    if (fly <= 0 || q > 1) continue;
+    const x = lerpA(CM.cage[0] + (p.c - .5) * 60, 420 + p.c * 380, q), y = lerpA(CM.cage[1], -40, q) + Math.sin(q * 6 + i) * 20;
+    dove(c, x, y, 1.1 + p.a * .6, t * 14 + i, Math.min(1, fly * 3) * (1 - Math.max(0, q - .85) / .15)); }
+  // もとから いる はとの まわりに はばたきの ひかり
+  c.globalCompositeOperation = 'lighter';
+  CM.doves.forEach(([x, y], i) => rad(x + Math.sin(t * 5 + i) * 3, y + Math.cos(t * 4 + i) * 3, 26, '255,255,240', .14 * (.6 + .4 * Math.sin(t * 6 + i))));
+  c.globalCompositeOperation = 'source-over';
+  c.restore();
+}
+
+// さいごの ばんさん（ルカ 22:19-20）
+const SUP_IMG = new Image(); SUP_IMG.src = 'img/scenes/supper.jpg';
+const SM = { jFace: [400, 296], bread: [396, 504], cup: [496, 652], loaf: [426, 741], jug: [326, 681], window: [615, 185], judas: [67, 259], recv: [274, 630],
+  candles: [[178, 790], [167, 125], [785, 213]] };
+function drawSupperArt(c) {
+  if (!SUP_IMG.complete || !SUP_IMG.naturalWidth) return drawSupper(c);
+  const t = G.t, s = Math.min(1, G.c5sup || 0);
+  // よるの まど → 天を あおぐ イエスさまと パン → さかずき → ぜんたい
+  const cam = camPath([[600, 190, 480], [400, 330, 440], [460, 640, 470], [403, 360, 806]], [s / .4, (s - .5) / .3, (s - .85) / .15]);
+  const rad = artCam(c, SUP_IMG, cam), pulse = .85 + .15 * Math.sin(t * 2);
+  // ユダの いた すみは くらく（へやを でて いった）
+  { const g = c.createRadialGradient(SM.judas[0], SM.judas[1], 10, SM.judas[0], SM.judas[1], 170); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(SM.judas[0] - 170, SM.judas[1] - 170, 340, 340); }
+  c.globalCompositeOperation = 'lighter';
+  // ろうそく（ゆらゆら）
+  SM.candles.forEach(([x, y], i) => { const fl = .75 + .25 * Math.sin(t * 9 + i * 2.3) * Math.sin(t * 5.3 + i); rad(x, y, 34 + 8 * fl, '255,200,120', .24 * fl); rad(x, y - 4, 8, '255,240,200', .4 * fl); });
+  // まどの そとの ほし
+  for (let i = 0; i < 10; i++) { const p = RSP[i], a = .6 * Math.max(0, Math.sin(t * 2 + i * 1.9)); c.fillStyle = `rgba(230,235,255,${a})`; c.fillRect(540 + p.c * 150 - .8, 120 + p.b * 150 - .8, 1.6, 1.6); }
+  // イエスさまの まわりの ひかり
+  rad(SM.jFace[0], SM.jFace[1] - 20, 110, '255,240,205', .2 * pulse);
+  // パン → さかずき（ことばに あわせて ひかる）
+  const pb = Math.min(1, s * 2.2) * (1 - Math.max(0, (s - .5) * 1.2)), pc = Math.max(0, Math.min(1, (s - .5) * 2.5));
+  rad(SM.bread[0], SM.bread[1], 70, '255,236,190', .35 * pb * pulse);
+  rad(SM.loaf[0], SM.loaf[1], 80, '255,230,180', .12 * pb);
+  rad(SM.cup[0], SM.cup[1] - 20, 60, '255,170,150', .3 * pc * pulse);
+  rad(SM.cup[0], SM.cup[1] - 34, 14, '255,240,230', .5 * pc * pulse);
+  // ひかりの つぶが のぼる（パンから、そして さかずきから）
+  for (let i = 0; i < 30; i++) { const p = RSP[i + 20], q = (t * (.2 + .2 * p.b) + p.a) % 1, src = i % 2 ? SM.bread : SM.cup, w = i % 2 ? pb : pc;
+    if (w <= 0) continue; const x = src[0] + (p.c - .5) * 70 + Math.sin(t + i) * 6, y = src[1] - q * 220;
+    c.fillStyle = `rgba(255,246,210,${.6 * w * Math.sin(q * Math.PI)})`; c.fillRect(x - 1.3, y - 1.3, 2.6, 2.6); }
+  c.globalCompositeOperation = 'source-over';
+  c.restore();
+}
+R.c5art = { drawAnoint, drawAnointArt, drawEntry, drawEntryArt, drawCleanse, drawCleanseArt, drawSupper, drawSupperArt, drawGarden, drawCross, drawBurial }; // たしかめ よう
 
 /* ---------- BGM ---------- */
 const tracks = {
