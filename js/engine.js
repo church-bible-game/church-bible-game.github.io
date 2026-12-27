@@ -3263,6 +3263,19 @@ chapEl.addEventListener('click', () => { audio(); pressOk(); });
 /* ========== タイトル ========== */
 const stars = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H * .7, p: Math.random() * 7, s: Math.random() < .2 ? 2 : 1 }));
 const titleArtEl = $('titleArt');
+// ほうがく（画面の 左上）：北が 上。むいて いる ほうが きいろく ひかる
+const compassEl = $('compass'), cpNeedle = $('cpNeedle'), CP_ROT = { up: 0, right: 90, down: 180, left: 270 };
+let cpKey = '';
+function syncCompass() {
+  if (!compassEl) return;
+  const show = G.scene === 'map' && !!MAP && $('msg').classList.contains('hidden') && $('menu').classList.contains('hidden') && $('card').classList.contains('hidden');
+  const key = show ? P.dir : '';
+  if (key === cpKey) return; cpKey = key;
+  compassEl.classList.toggle('hidden', !show);
+  if (!show) return;
+  cpNeedle.setAttribute('transform', `rotate(${CP_ROT[P.dir] || 0} 50 50)`);
+  compassEl.querySelectorAll('text[data-d]').forEach(t => t.classList.toggle('on', t.dataset.d === P.dir));
+}
 function drawTitle() {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#05051a'); g.addColorStop(1, '#2a1d46'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -3442,7 +3455,7 @@ function frame(now) {
   if (G.flash > 0) { ctx.fillStyle = `rgba(255,253,235,${G.flash})`; ctx.fillRect(0, 0, W, H); }
   if (G.poisonFx > 0) { G.poisonFx -= dt; ctx.fillStyle = `rgba(150,40,200,${Math.max(0, G.poisonFx) * 1.6})`; ctx.fillRect(0, 0, W, H); }
   if (G.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${G.fade})`; ctx.fillRect(0, 0, W, H); }
-  syncFoeImgs();
+  syncFoeImgs(); syncCompass();
 }
 function loop(now) { frame(now); requestAnimationFrame(loop); }
 

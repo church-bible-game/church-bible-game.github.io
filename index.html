@@ -104,6 +104,9 @@ ruby { ruby-position:over; } rt { font-size:.5em; line-height:1; color:#e8e8ff; 
 #chapter.art .ctap { margin-top:0; }
 @keyframes artIn { from { opacity:0; transform:scale(1.05); } to { opacity:1; transform:none; } }
 #banner { left:50%; top:4%; transform:translateX(-50%); padding:2px 14px; font-size:15px; white-space:nowrap; pointer-events:none; }
+#compass { position:absolute; left:2%; top:2.5%; width:min(30%, 116px); height:auto; pointer-events:none; z-index:1; filter:drop-shadow(0 1px 0 #000); }
+#compass text { paint-order:stroke; stroke:#000; stroke-width:2.2px; }
+#compass text.on { fill:#ffe14a; font-weight:bold; }
 
 #nameBox, #card { left:50%; top:50%; transform:translate(-50%,-50%); width:86%; max-height:92%; overflow:auto; text-align:center; }
 #nameBox label { display:block; margin-bottom:8px; }
@@ -176,6 +179,7 @@ ruby { ruby-position:over; } rt { font-size:.5em; line-height:1; color:#e8e8ff; 
   <div id="screen">
     <canvas id="cv"></canvas>
     <div id="foeLayer" aria-hidden="true"></div>
+    <svg id="compass" class="hidden" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="rgba(0,0,0,.55)" stroke="#ffd75e" stroke-width="2"/><circle cx="50" cy="50" r="26" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1"/><g id="cpNeedle"><path d="M50 27 L57 41 L52.5 41 L52.5 58 L47.5 58 L47.5 41 L43 41 Z" fill="#ffe14a" stroke="#000" stroke-width="1"/></g><circle cx="50" cy="50" r="2.5" fill="#ffd75e"/><g font-family="DotGothic16, sans-serif" text-anchor="middle" dominant-baseline="central"><text data-d="up" x="50" y="12" font-size="15" fill="#ff8a7a">北</text><text x="77" y="23" font-size="10.5" fill="#fff">北東</text><text data-d="right" x="88" y="50" font-size="15" fill="#fff">東</text><text x="77" y="77" font-size="10.5" fill="#fff">南東</text><text data-d="down" x="50" y="88" font-size="15" fill="#fff">南</text><text x="23" y="77" font-size="10.5" fill="#fff">南西</text><text data-d="left" x="12" y="50" font-size="15" fill="#fff">西</text><text x="23" y="23" font-size="10.5" fill="#fff">北西</text></g></svg>
     <div id="titleArt" aria-hidden="true"><div class="tart"><div class="rays"></div><img src="img/scenes/title_jesus.jpg" alt=""><div class="halo"></div><i class="sp" style="left:22%;top:62%;animation-delay:0s"></i><i class="sp" style="left:70%;top:48%;animation-delay:1.3s"></i><i class="sp" style="left:38%;top:30%;animation-delay:2.6s"></i><i class="sp" style="left:80%;top:20%;animation-delay:3.9s"></i><i class="sp" style="left:15%;top:35%;animation-delay:5.1s"></i><i class="sp" style="left:58%;top:70%;animation-delay:6.2s"></i></div></div>
     <div id="titleBox"><div class="sub">せいしょ RPG</div><div class="big">イエスさまと<br>いっしょに</div><div id="tapStart" class="tap hidden">▶ がめんを タップして はじめよう</div></div>
     <div id="banner" class="win hidden"></div>
